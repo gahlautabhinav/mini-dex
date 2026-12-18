@@ -1,0 +1,19 @@
+# internal, never commit
+CLAUDE.md
+CLAUDE.local.md
+HANDOFF.md
+docs/PLAN.md
+docs/superpowers/
+.claude/
+
+# secrets
+.env
+.env.*
+*.key
+broadcast/
+
+# build output
+out/
+cache/
+.venv/
+__pycache__/

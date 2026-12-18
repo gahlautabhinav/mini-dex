@@ -1,0 +1,22 @@
+# Pinned at the `preregistration` tag. Gas numbers depend on solc, optimizer and EVM version.
+[profile.default]
+src = "src"
+test = "test"
+out = "out"
+libs = ["lib"]
+solc_version = "0.8.30"
+evm_version = "prague"
+optimizer = true
+optimizer_runs = 10000
+via_ir = false
+isolate = true
+fs_permissions = [{ access = "read-write", path = "./results" }]
+
+[fuzz]
+runs = 10000
+seed = "0x2a"
+
+[invariant]
+runs = 256
+depth = 500
+fail_on_revert = false
