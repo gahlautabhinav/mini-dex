@@ -3,6 +3,7 @@ pragma solidity 0.8.30;
 
 import {Test, Vm, console2} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {MiniPool} from "../src/MiniPool.sol";
@@ -174,8 +175,8 @@ contract MiniPoolTest is Test {
         assertGt(r1, 0);
     }
 
-    /// First-depositor (share-inflation) attack: donations are ignored because accounting uses reserves.
-    function test_inflationAttack_fails() public {
+    /// First-depositor attack, donation variant: donations are ignored because accounting uses reserves.
+    function test_inflationAttack_donationIgnored() public {
         address attacker = makeAddr("attacker");
         _fund(attacker, t0, t1, address(pool));
         vm.startPrank(attacker);
@@ -194,6 +195,54 @@ contract MiniPoolTest is Test {
         (uint256 out0, uint256 out1) = pool.removeLiquidity(victimShares, 0, 0, bob, FAR);
         assertGe(out0, 1e22 * 999 / 1000);
         assertGe(out1, 1e22 * 999 / 1000);
+    }
+
+    /// First-depositor attack, price-skew variant: the attacker swaps a tiny pool to an extreme
+    /// price before the victim deposits. Reserves really move, so MINIMUM_LIQUIDITY does not help;
+    /// the victim's protection is amount0Min / amount1Min (same as Uniswap v2). Self-audit item.
+    function _skewTinyPool(address attacker) internal {
+        _fund(attacker, t0, t1, address(pool));
+        vm.startPrank(attacker);
+        pool.addLiquidity(1001, 1001, 0, 0, attacker, FAR);
+        pool.swapExactIn(true, 1e22, 0, attacker, FAR); // reserves -> (1e22 + 1001, 1)
+        vm.stopPrank();
+        (, uint112 r1) = pool.getReserves();
+        assertEq(r1, 1);
+    }
+
+    function test_skewAttack_blockedByMinAmounts() public {
+        _skewTinyPool(makeAddr("attacker"));
+        vm.prank(bob);
+        vm.expectRevert(MiniPool.Slippage.selector);
+        pool.addLiquidity(1e22, 1e22, 0.99e22, 0.99e22, bob, FAR); // pool would take only 1 wei token1
+    }
+
+    /// Documents the risk when a depositor sets no minimums: the attacker swaps the deposit away.
+    function test_skewAttack_noMins_victimLoses() public {
+        address attacker = makeAddr("attacker");
+        _skewTinyPool(attacker);
+        vm.prank(bob);
+        (uint256 a0, uint256 a1, uint256 shares) = pool.addLiquidity(1e22, 1e22, 0, 0, bob, FAR);
+        assertEq(a0, 1e22);
+        assertEq(a1, 1);
+        vm.prank(attacker);
+        pool.swapExactIn(false, 1e6, 0, attacker, FAR); // buys almost all token0 for 1e6 wei token1
+        (uint112 r0,) = pool.getReserves();
+        uint256 claim0 = shares * r0 / pool.totalSupply();
+        assertLt(claim0, a0 / 100); // victim can reclaim < 1% of the token0 deposited
+    }
+
+    function test_addLiquidity_overflow_reverts() public {
+        _seed();
+        uint256 big = type(uint112).max;
+        t0.mint(bob, big);
+        t1.mint(bob, big);
+        vm.startPrank(bob);
+        vm.expectRevert(MiniPool.Overflow.selector); // desired beyond uint112
+        pool.addLiquidity(big + 1, 1e18, 0, 0, bob, FAR);
+        vm.expectRevert(MiniPool.Overflow.selector); // fits alone, but reserve1 + amount1 does not
+        pool.addLiquidity(big, big, 0, 0, bob, FAR);
+        vm.stopPrank();
     }
 
     // ---------------------------------------------------------------- swap
@@ -286,19 +335,26 @@ contract MiniPoolTest is Test {
         p.swapExactIn(true, 1000e18, 0, bob, FAR);
     }
 
-    /// Fee-on-transfer tokens are unsupported: the pool records more than it receives,
-    /// so its balance falls below its reserve and a full exit reverts.
+    /// Fee-on-transfer tokens are unsupported: the pool records more than it receives, the gap
+    /// grows with every swap in, and a full exit reverts for lack of balance.
     function test_feeOnTransfer_breaks() public {
         FeeOnTransferERC20 fot = new FeeOnTransferERC20();
         MiniPool p = new MiniPool(IERC20(address(fot)), IERC20(address(t1)));
         _fund(alice, fot, t1, address(p));
+        _fund(bob, fot, t1, address(p));
         vm.prank(alice);
         (,, uint256 shares) = p.addLiquidity(R0, R1, 0, 0, alice, FAR);
         (uint112 r0,) = p.getReserves();
-        assertLt(fot.balanceOf(address(p)), r0);
+        uint256 gapAfterAdd = r0 - fot.balanceOf(address(p));
+        assertEq(gapAfterAdd, R0 / 100);
+
+        vm.prank(bob);
+        p.swapExactIn(true, 1000e18, 0, bob, FAR);
+        (r0,) = p.getReserves();
+        assertEq(r0 - fot.balanceOf(address(p)), gapAfterAdd + 10e18);
 
         vm.prank(alice);
-        vm.expectRevert();
+        vm.expectPartialRevert(IERC20Errors.ERC20InsufficientBalance.selector);
         p.removeLiquidity(shares, 0, 0, alice, FAR);
     }
 
@@ -352,9 +408,10 @@ contract MiniPoolTest is Test {
         assertLe(got1, used1);
     }
 
-    function testFuzz_getAmountIn_roundTrip(uint256 out, bool zeroForOne) public view {
-        (uint256 rIn, uint256 rOut) = zeroForOne ? (R0, R1) : (R1, R0);
-        out = bound(out, 1, rOut - 1);
+    function testFuzz_getAmountIn_roundTrip(uint256 out, uint256 rIn, uint256 rOut) public view {
+        rIn = bound(rIn, 1e3, type(uint112).max);
+        rOut = bound(rOut, 2, type(uint112).max);
+        out = bound(out, 1, rOut / 2); // keeps the required input inside uint112 range
         uint256 a = pool.getAmountIn(out, rIn, rOut);
         assertGe(pool.getAmountOut(a, rIn, rOut), out);
         if (a > 1) assertLt(pool.getAmountOut(a - 1, rIn, rOut), out);
@@ -377,7 +434,7 @@ contract MiniPoolTest is Test {
     function test_gas_swapExactIn_adhoc() public {
         _seed();
         vm.prank(bob);
-        pool.swapExactIn(true, 1000e18, 0, bob, FAR);
+        pool.swapExactIn(true, 1000e18, 0, bob, block.timestamp + 1); // realistic deadline calldata
         Vm.Gas memory g = vm.lastFrameGas();
         assertEq(g.gasStateUsed, 0); // no EIP-8037 state gas on prague
         uint256 gross = g.gasTotalUsed;
@@ -385,5 +442,6 @@ contract MiniPoolTest is Test {
         uint256 net = gross - Math.min(refund, gross / 5);
         console2.log("swapExactIn gross", gross);
         console2.log("swapExactIn net (receipt-equivalent)", net);
+        assertLe(net, 80_000); // T2
     }
 }

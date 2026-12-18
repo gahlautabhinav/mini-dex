@@ -129,10 +129,12 @@ contract PoolHandler is Test {
         uint256 bal = t.balanceOf(a);
         if (bal == 0) return _skip("donate");
         amount = bound(amount, 1, bal / 1000 + 1);
+        (uint256 kBefore, uint256 sBefore) = _state();
         vm.prank(a);
         t.transfer(address(pool), amount);
         if (token0) donated0 += amount;
         else donated1 += amount;
+        _checkRatio(kBefore, sBefore);
     }
 
     // ------------------------------------------------------------------ helpers

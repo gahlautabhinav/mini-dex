@@ -70,6 +70,9 @@ contract MiniPool is ERC20, ReentrancyGuardTransient {
         uint256 deadline
     ) external nonReentrant ensure(deadline) returns (uint256 amount0, uint256 amount1, uint256 shares) {
         if (amount0Desired == 0 || amount1Desired == 0) revert ZeroAmount();
+        // Reserves are uint112, so larger amounts can never fit. Checking here also keeps every
+        // product below (amount0 * amount1, amount * supply) far from uint256 overflow.
+        if (amount0Desired > type(uint112).max || amount1Desired > type(uint112).max) revert Overflow();
         uint256 r0 = reserve0;
         uint256 r1 = reserve1;
         uint256 supply = totalSupply();

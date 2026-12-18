@@ -8,6 +8,8 @@ import {MockERC20} from "../mocks/MockERC20.sol";
 import {PoolHandler} from "./PoolHandler.sol";
 
 /// Pre-registered properties 1-4 and 10 (docs/preregistration.md).
+/// The handler never reverts by design, so any revert here is a real failure.
+/// forge-config: default.invariant.fail-on-revert = true
 contract MiniPoolInvariant is Test {
     MockERC20 t0;
     MockERC20 t1;
@@ -30,11 +32,20 @@ contract MiniPoolInvariant is Test {
     }
 
     /// Test quality: no action may skip (do nothing) on more than half of its calls in a run.
-    function afterInvariant() public view {
+    /// With MINIDEX_RECORD=1, per-run calls/skips are appended to results/invariants/pool.csv
+    /// (columns: action,calls,skips) for the README table; normal runs write nothing.
+    function afterInvariant() public {
         string[4] memory actions = ["swap", "add", "remove", "donate"];
+        bool record = vm.envOr("MINIDEX_RECORD", false);
         for (uint256 i; i < 4; ++i) {
             (uint256 c, uint256 sk) = handler.stats(actions[i]);
             if (c >= 20) assertLe(sk * 2, c, actions[i]); // judged on real runs, not shrunk sequences
+            if (record) {
+                vm.writeLine(
+                    "results/invariants/pool.csv",
+                    string.concat(actions[i], ",", vm.toString(c), ",", vm.toString(sk))
+                );
+            }
         }
     }
 
