@@ -28,7 +28,10 @@ def load(name):
 
 gas, slip, flow, wall = load("gas"), load("slippage"), load("flow"), load("dustwall")
 inv, curve = load("invariants"), load("curve_replica")
-slither, slither_plain = load("slither"), load("slither_plain_calls")
+slither, slither_plain, controls = load("slither"), load("slither_plain_calls"), load("slither_controls")
+fuzz = load("fuzz")
+mutants = (ROOT / "results/mutants.txt").read_text().splitlines()
+TICK_BASE = 4 * 10**12 // (200 * (39_999 - 200)) / 1_000  # BASE per tick of the main book, as in BenchBase
 MAIN = slip["clob_equalCapital_N200"]
 
 
@@ -71,36 +74,57 @@ def coverage():
 
 
 def unresolved():
-    """High/Medium findings without a triage in docs/security-review.md. A new one shows up here."""
-    triaged = {("High", "incorrect-exp"), ("Medium", "divide-before-multiply")}
-    return [r for r in slither if r["impact"] in ("High", "Medium")
-            and (r["in_src"] or (r["impact"], r["check"]) not in triaged)]
+    """High/Medium findings beyond those explained in docs/security-review.md, by exact place and count."""
+    math = "lib/openzeppelin-contracts/contracts/utils/math/Math.sol"
+    explained = Counter({("High", "incorrect-exp", math): 1, ("Medium", "divide-before-multiply", math): 9})
+    found = Counter((r["impact"], r["check"], r["where"].rsplit(":", 1)[0]) for r in slither if r["impact"] in ("High", "Medium"))
+    return sum((found - explained).values())
+
+
+def target_rows():
+    """(id, what, budget cell, gross cell, measured cell, target cell, passed)"""
+    rows = []
+    for t, what, budget, key, target in (
+        ("T2", "AMM swap", 65_400, "swapExactIn", 80_000),
+        ("T3", "Market order, 1 fill", 90_200, "market_k1", 110_000),
+        ("T4", "Each extra fill (least-squares slope, 1 to 32 fills)", 32_240, None, 40_000),
+        ("T5", "Market order, 32 fills (the cap)", None, "market_k32", 1_500_000),
+        ("T6", "Place a limit order at an empty tick", 127_100, "placeLimit_emptyTick", 150_000),
+        ("T7", "Cancel the only order at a tick", 49_600, "cancel_soleOrder", 70_000),
+    ):
+        net = gas[key]["net"] if key else gas["market_slope_net"]
+        vs = f"{n(budget)} ({100 * (net / budget - 1):+.1f}%)" if budget else ""
+        rows.append((t, what, vs, n(gas[key]["gross"]) if key else "", f"**{n(net)}**", "≤ " + n(target), net <= target))
+    runs = {(v["runs"], v["calls"]) for v in inv.values()}
+    assert len(runs) == 1
+    (r, c), reverts = runs.pop(), sum(v["reverts"] for v in inv.values())
+    (line, lines), (branch, branches) = coverage()
+    return rows + [
+        # forge fails, and nothing is recorded, if an invariant is violated; a revert counts as a violation
+        ("T8", "Invariant violations, pool and book", "", "", f"**{reverts}** in {r} runs × {c // r} calls each",
+         "0 at 256 × 500", reverts == 0 and (r, c // r) == (256, 500)),
+        ("T9", f"Fuzz failures, seed `{fuzz['seed']}`", "", "",
+         f"**{fuzz['failures']}** in {fuzz['tests']} tests × {n(fuzz['min_runs'])} runs", "0 at 10,000 runs",
+         fuzz["failures"] == 0 and fuzz["min_runs"] >= 10_000),
+        ("T10", "Coverage of `src/`", "", "",
+         f"**{float(line):g}%** of lines ({lines}), **{float(branch):g}%** of branches ({branches})",
+         "≥ 95%, ≥ 85%", float(line) >= 95 and float(branch) >= 85),
+        ("T11", "Unresolved Slither High/Medium ([has a blind spot](#security))", "", "", f"**{unresolved()}**", "0",
+         unresolved() == 0),
+    ]
 
 
 def targets():
-    rows = []
-    for t, what, budget, got, target in (
-        ("T2", "AMM swap", 65_400, gas["swapExactIn"]["net"], 80_000),
-        ("T3", "Market order, 1 fill", 90_200, gas["market_k1"]["net"], 110_000),
-        ("T4", "Each extra fill (least-squares slope, 1 to 32 fills)", 32_240, gas["market_slope_net"], 40_000),
-        ("T5", "Market order, 32 fills (the cap)", None, gas["market_k32"]["net"], 1_500_000),
-        ("T6", "Place a limit order at an empty tick", 127_100, gas["placeLimit_emptyTick"]["net"], 150_000),
-        ("T7", "Cancel the only order at a tick", 49_600, gas["cancel_soleOrder"]["net"], 70_000),
-    ):
-        vs = f"{n(budget)} ({100 * (got / budget - 1):+.1f}%)" if budget else ""
-        rows.append((t, what, vs, f"**{n(got)}** gas", "≤ " + n(target), verdict(got <= target)))
-    assert {(v["runs"], v["calls"], v["reverts"]) for v in inv.values()} == {(256, 128_000, 0)}
-    (line, lines), (branch, branches) = coverage()
-    left = len(unresolved())
-    rows += [
-        ("T8", "Invariant violations, pool and book", "", "**0** in 256 runs × 500 calls each", "0", "pass"),
-        ("T9", "Fuzz failures, seed `0x2a`", "", "**0** at 10,000 runs per test", "0", "pass"),
-        ("T10", "Coverage of `src/`", "",
-         f"**{float(line):g}%** of lines ({lines}), **{float(branch):g}%** of branches ({branches})",
-         "≥ 95%, ≥ 85%", verdict(float(line) >= 95 and float(branch) >= 85)),
-        ("T11", "Unresolved Slither High/Medium ([has a blind spot](#security))", "", f"**{left}**", "0", verdict(not left)),
-    ]
-    return table(("#", "What", "Opcode budget (measured vs budget)", "Measured", "Target", "Result"), rows)
+    return table(("#", "What", "Opcode budget (net vs budget)", "Gross gas", "Measured (net gas)", "Target", "Result"),
+                 [(*row[:-1], verdict(row[-1])) for row in target_rows()])
+
+
+def headline():
+    missed = [row[0] for row in target_rows() if not row[-1]]
+    result = f"**{', '.join(missed)} missed**" if missed else "every target from T2 to T11 passed"
+    return (f"- **Targets:** {result}. Three other expectations [did not hold](#what-missed).\n"
+            f"- **Gas:** an AMM swap costs about {gas['swapExactIn']['net'] / 1e3:.0f}k at any size. A market order on the book "
+            f"costs {gas['market_k1']['net'] / 1e3:.0f}k with one fill, and about {gas['market_slope_net'] / 1e3:.0f}k for each extra one.")
 
 
 def reference():
@@ -139,14 +163,17 @@ def p1():
     narrow = slip["clob_equalCapital_N50"]["buy_50000"]
     assert full(narrow) and all(full(r) for r in amm.values())
     word = {True: "**Hit.**", False: "**MISS.**"}
+    fee = lambda q: (bp(amm[f"buy_{q}"], "cost_noFee_bp_e4"), bp(MAIN[f"buy_{q}"]))  # noqa: E731
+    assert fee(1)[0] < fee(1)[1] and fee(10)[0] == fee(10)[1]  # both rounded to 0.1 bp, as shown
     return "\n".join((
-        f"- **(a)** {word[slip['P1a_hit']]} At every size the book fills in one call, its all-in average price is closer to "
-        f"mid than the AMM's. Buying 1,000 BASE costs {bp(MAIN['buy_1000'])} bp on the book and {bp(amm['buy_1000'])} bp on the AMM.",
+        f"- **(a)** {word[slip['P1a_hit']]} At every tested size the book fills in one call, its all-in average price is closer to "
+        f"mid than the AMM's. Buying 1,000 BASE costs {bp(MAIN['buy_1000'])} bp on the book and {bp(amm['buy_1000'])} bp on the AMM. Before its "
+        f"fee, the AMM is better at 1 BASE ({fee(1)[0]} bp against {fee(1)[1]}) and level at 10 ({fee(10)[0]} against {fee(10)[1]}).",
         f"- **(b)** {word[slip['P1b_hit']]} One call to the book fills only {pct(c20)} of a 20,000 BASE order and {pct(c50)} "
         f"of a 50,000 BASE order. The AMM fills both in full.",
         "",
         f"In (b), the cap of 32 fills per call stops the order, not a lack of liquidity. Each side of the book holds about "
-        f"100,505 BASE, and the rest of the order needs more calls. A narrower book with the same capital fills 50,000 BASE "
+        f"{200 * TICK_BASE:,.0f} BASE, and the rest of the order needs more calls. A narrower book with the same capital fills 50,000 BASE "
         f"in one call, at {narrow['cost_bp_e4'] / 1e4:+.2f} bp. The pre-registration says concentrated capital \"must run "
         f"dry\" on large trades. That wording was imprecise, and this is the correction.",
     ))
@@ -181,27 +208,37 @@ def replica():
 def slither_table():
     count = Counter(("`src/`" if r["in_src"] else "OpenZeppelin", r["impact"]) for r in slither)
     levels = ("High", "Medium", "Low", "Informational")
-    assert not any("reentrancy" in r["check"] for r in slither_plain)
+    assert not any("reentrancy" in r["check"] for r in slither + slither_plain)
+    assert controls["bug_as_is"] == {} and "Medium reentrancy-no-eth" in controls["bug_plain"], controls
+    assert controls["unguarded_plain"] == {"Low reentrancy-events": 6}, controls
     return table(("Findings in", *levels), [(w, *(count[(w, lv)] for lv in levels)) for w in ("`src/`", "OpenZeppelin")])
 
 
 # ---------------------------------------------------------------- self-audit blocks
 
 
+def counts():
+    text = (ROOT / "docs/security-review.md").read_text(encoding="utf-8")
+    found = Counter(re.findall(r"^\| [MLI]-\d+ \| (\w+) \|.*?\| (Open|Fixed)", text, re.M))
+    assert sum(found.values()) == len(re.findall(r"^\| [A-Z]-\d+ \|", text, re.M))
+    return table(("Severity", "Open by design", "Fixed"),
+                 [(lv, found[(lv, "Open")], found[(lv, "Fixed")]) for lv in ("Critical", "High", "Medium", "Low", "Info")])
+
+
 def knockout():
     place, withdraw = gas["placeLimit_emptyTick"]["net"], gas["knockout_victim_withdrawEscrow"]["net"]
     rows = []
-    for label, key, orders in (
-        ("One order per transaction, maker without credit", "knockout_take_freshCredit", 1),
-        ("One order per transaction, maker with credit in both tokens", "knockout_take_warmCredit", 1),
-        ("32 makers in one transaction, without credit", "knockout_batch32_freshCredit", 32),
-        ("32 makers in one transaction, with credit in both tokens", "knockout_batch32_warmCredit", 32),
+    for label, key, orders, loss in (
+        ("One order per transaction, maker without credit", "knockout_take_freshCredit", 1, place + withdraw),
+        ("One order per transaction, maker with credit in both tokens", "knockout_take_warmCredit", 1, place),
+        ("32 makers in one transaction, without credit", "knockout_batch32_freshCredit", 32, place + withdraw),
+        ("32 makers in one transaction, with credit in both tokens", "knockout_batch32_warmCredit", 32, place),
     ):
         per = gas[key]["net"] / orders
-        rows.append((label, n(round(per)), n(place + withdraw), f"{per / (place + withdraw):.2f}×"))
+        rows.append((label, n(round(per)), n(loss), f"{per / loss:.2f}×"))
     return table(("Attack", "Attacker, per order", "Maker, per order", "Attacker / maker"), rows) + (
-        f"\n\nThe maker's {n(place + withdraw)} is {n(place)} for the wasted placement plus {n(withdraw)} for withdrawing "
-        f"the returned escrow.")
+        f"\n\nThe maker wastes {n(place)} on the placement. A maker who had no credit also needs {n(withdraw)} to withdraw the "
+        f"returned escrow. One who already had credit was going to withdraw anyway, so that is not counted.")
 
 
 def ratio(case):
@@ -225,11 +262,11 @@ def dustwall():
 
 BLOCKS = {
     "README.md": {
-        "targets": targets, "reference": reference, "p1": p1, "slippage-buy": lambda: slippage("buy"),
+        "headline": headline, "targets": targets, "reference": reference, "p1": p1, "slippage-buy": lambda: slippage("buy"),
         "slippage-sell": lambda: slippage("sell"), "sweep": sweep, "flow": flow_table, "invariants": invariants,
         "replica": replica, "slither": slither_table,
     },
-    "docs/security-review.md": {"knockout": knockout, "dustwall": dustwall},
+    "docs/security-review.md": {"counts": counts, "knockout": knockout, "dustwall": dustwall},
 }
 
 # Results repeated in prose. Each string must appear, word for word, in the file.
@@ -242,7 +279,15 @@ def millions(x):
 
 
 QUOTED = {
-    "README.md": [f"{ratio('distinct_addresses_32'):.2f}×", f"{ratio('distinct_addresses_32_batched'):.2f}×"],
+    "README.md": [
+        f"The measurement is {ratio('distinct_addresses_32'):.2f}×, and {ratio('distinct_addresses_32_batched'):.2f}× if",
+        f"{sum(m.endswith('killed') for m in mutants)} of {len(mutants)} bugs planted",
+        f"adds {sum(r['check'] == 'unchecked-transfer' for r in slither_plain)} High `unchecked-transfer` findings",
+        f"costs about {slip['amm']['buy_1']['cost_bp_e4'] / 1e4:.0f} bp on small trades",
+        f"book costs {MAIN['buy_1']['cost_bp_e4'] / 1e4:.0f} bp on small trades and about {MAIN['buy_10000']['cost_bp_e4'] / 1e4:.0f} bp at 10,000 BASE",
+        f"about {gas['market_k32']['net'] / 1e6:.2f} million at 32 fills",
+        f"An AMM swap costs about {gas['swapExactIn']['net'] / 1e3:.0f} thousand",
+    ],
     "docs/security-review.md": [
         f"the measurement is {ratio('distinct_addresses_32'):.2f}×",
         f"({millions(MANY['taker_extra_gas_net'])} against 1.09M)",
@@ -251,6 +296,8 @@ QUOTED = {
         f"({millions(BATCHED['attacker_gas_net'])})",
         f"{len(slither)} findings",
         f"{len(slither_plain)} findings",
+        *(f"| {level.replace('Informational', 'Info')} | `{check}` | {k} |"
+          for (level, check), k in Counter((r["impact"], r["check"]) for r in slither).items()),
     ],
     "docs/preregistration-amendments.md": [REPLICA_MISS],
 }
@@ -302,7 +349,7 @@ def slippage_figure():
     ax.text(1, 48, "AMM, with its 0.30% fee", color=INK)
     ax.text(2.2, 0.13, "AMM, before its fee", color=INK)
     ax.text(150, 0.5, "Order book", color=INK)
-    ax.annotate("One call stops at 32 fills\n(16,080.8 BASE)", (sizes[-1], clob[-1]), (5_500, 0.28), color=MUTED, fontsize=9,
+    ax.annotate(f"One call stops at 32 fills\n({32 * TICK_BASE:,.1f} BASE)", (sizes[-1], clob[-1]), (5_500, 0.28), color=MUTED, fontsize=9,
                 arrowprops={"arrowstyle": "-", "color": MUTED, "lw": 0.8, "shrinkB": 6})
     return save(fig, ax)
 

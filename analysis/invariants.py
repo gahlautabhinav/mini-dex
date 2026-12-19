@@ -35,6 +35,8 @@ for name, suite in (("pool", "MiniPoolInvariant"), ("book", "MiniBookInvariant")
     for a in sorted({e[1] for run in logged for e in run if e[0] == "C"}):
         c = [sum(e == ["C", a] for e in run) for run in logged]
         s = [sum(e == ["S", a] for e in run) for run in logged]
+        # The gate of amendment A1 on exact counts; the one in HandlerBase sees inherited ones too.
+        assert all(2 * y <= x for x, y in zip(c, s) if x >= 20), f"{name}: {a} skipped on over half of a run"
         actions[a] = {
             "calls": sum(c),
             "skips": sum(s),

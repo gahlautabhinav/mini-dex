@@ -1,0 +1,10 @@
+{
+ "bug_as_is": {},
+ "bug_plain": {
+  "Low reentrancy-events": 1,
+  "Medium reentrancy-no-eth": 1
+ },
+ "unguarded_plain": {
+  "Low reentrancy-events": 6
+ }
+}

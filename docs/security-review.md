@@ -6,13 +6,15 @@ This is a **self-audit** by the project itself, with AI assistance. No independe
 
 ## Result
 
+<!-- gen:counts -->
 | Severity | Open by design | Fixed |
-|---|---|---|
+| --- | --- | --- |
 | Critical | 0 | 0 |
 | High | 0 | 0 |
 | Medium | 4 | 0 |
-| Low | 1 | 1 |
-| Info | 10 | 0 |
+| Low | 2 | 1 |
+| Info | 9 | 0 |
+<!-- /gen:counts -->
 
 "Open by design" means the behaviour is known, has a test that demonstrates it, and is left as it is for the reason given. None of the four Medium findings is fixed in the contracts. M-1 and M-3 need callers to set tight limits, and M-4 needs takers to accept partial fills. M-2 has no user-side protection.
 
@@ -36,16 +38,16 @@ This is a **self-audit** by the project itself, with AI assistance. No independe
 | M-4 | Medium | Dust wall blocks or delays large takers | Open: takers accept partial fills | `test_dustWall` |
 | L-1 | Low | Limit orders can be front-run | Open: public mempool | `test_frontRun_postOnlyOrderReverts` |
 | L-2 | Low | Auto-cancelled remainders emitted no event | Fixed in `c1d5832` | `test_market_walksLevels_and_autoCancelsDust`, `test_market_sell_autoCancelsBidRemainder` |
+| L-3 | Low | An order at an extreme tick blocks the other side | Open: pays whoever clears it | `test_extremeTick_blocksOtherSideUntilTaken` |
 | I-1 | Info | Fee-on-transfer and rebasing tokens are unsupported | Open | `test_feeOnTransfer_breaks`, `test_rebase_breaks`, `test_unsupported_feeOnTransfer_underfunds`, `test_unsupported_rebase_lastMakerUnpaid` |
 | I-2 | Info | Views can run ahead of balances with hook tokens | Open: unsupported | `test_readOnlyReentrancy_viewsRunAhead` |
 | I-3 | Info | LPs cannot exit while one side rounds to zero | Open | `test_skewedPool_exitBlocked` |
-| I-4 | Info | An order at an extreme tick blocks the other side | Open: self-clearing | `test_extremeTick_blocksOtherSideUntilTaken` |
-| I-5 | Info | Resting orders do not expire | Open | `test_restingOrder_hasNoExpiry` |
-| I-6 | Info | Order ids run out after 2³² − 2 orders | Open | `test_orderIdExhaustion_onlyStopsPlacing` |
-| I-7 | Info | `addLiquidity` rejects amounts above `uint112` | Open | `test_addLiquidity_overflow_reverts` |
-| I-8 | Info | Deadlines rely on `block.timestamp` | Open | `test_expired_reverts`, `test_place_reverts` |
-| I-9 | Info | Tokens sent directly to a contract are stuck | Open | `test_inflationAttack_donationIgnored` |
-| I-10 | Info | No admin, so no pause and no upgrade | Open: decision | none (nothing to call) |
+| I-4 | Info | Resting orders do not expire | Open | `test_restingOrder_hasNoExpiry` |
+| I-5 | Info | Order ids run out after 2³² − 2 orders | Open | `test_orderIdExhaustion_onlyStopsPlacing` |
+| I-6 | Info | `addLiquidity` rejects amounts above `uint112` | Open | `test_addLiquidity_overflow_reverts` |
+| I-7 | Info | Deadlines rely on `block.timestamp` | Open | `test_expired_reverts`, `test_place_reverts` |
+| I-8 | Info | Tokens sent directly to a contract are stuck | Open | `test_inflationAttack_donationIgnored` |
+| I-9 | Info | No admin, so no pause and no upgrade | Open: decision | none (nothing to call) |
 
 ### M-1: First depositor can skew the price of a tiny pool
 
@@ -67,11 +69,11 @@ When a partial fill leaves a maker with fewer than 100 lots (0.1 BASE), the book
 | Attack | Attacker, per order | Maker, per order | Attacker / maker |
 | --- | --- | --- | --- |
 | One order per transaction, maker without credit | 117,785 | 168,160 | 0.70× |
-| One order per transaction, maker with credit in both tokens | 83,585 | 168,160 | 0.50× |
+| One order per transaction, maker with credit in both tokens | 83,585 | 127,917 | 0.65× |
 | 32 makers in one transaction, without credit | 65,849 | 168,160 | 0.39× |
-| 32 makers in one transaction, with credit in both tokens | 36,412 | 168,160 | 0.22× |
+| 32 makers in one transaction, with credit in both tokens | 36,412 | 127,917 | 0.28× |
 
-The maker's 168,160 is 127,917 for the wasted placement plus 40,243 for withdrawing the returned escrow.
+The maker wastes 127,917 on the placement. A maker who had no credit also needs 40,243 to withdraw the returned escrow. One who already had credit was going to withdraw anyway, so that is not counted.
 <!-- /gen:knockout -->
 
 Placing the order again costs another placement. Deploying and funding the batching contract is not counted.
@@ -133,24 +135,29 @@ Pending orders are public. Someone who sees one can:
 - rest an order one tick (0.001 QUOTE) better and take priority over it;
 - rest the opposite side at its price, so that the post-only check rejects it. The attacker's order is then really on offer at that price, so this costs escrow and a placement.
 
-The book does not mitigate either. The maker loses priority or the gas of a reverted call, never escrow. Commit-reveal placement or batch auctions would help and are out of scope. Front-running of takers is M-3.
+The book does not mitigate either. The maker loses priority or the gas of a reverted call, never escrow. One such order can reject several makers, but it does not stop them from trading: each can fill it at the price they asked for. That is why this is not Medium. Commit-reveal placement or batch auctions would help and are out of scope. Front-running of takers is M-3.
 
 ### L-2: Auto-cancelled remainders emitted no event (fixed)
 
 A partial fill that cancelled the remainder emitted only `Filled`. An indexer would have shown the rest of the order as still open. `RemainderCancelled` is now emitted. Found in the P2 review.
+
+### L-3: An order at an extreme tick blocks the other side
+
+An ask at tick 1 blocks all bids, and a bid at tick 65,535 blocks all asks, because of the post-only rule. Such an order can only be placed while the other side is empty. One such order can make any number of later placements revert until someone takes it.
+
+It is not Medium, although several blocked makers together can waste more gas than the attacker spent. Anyone can clear the block and is paid for it, the blocked makers included: the test buys 0.1 BASE, worth about 1 QUOTE, for 0.0001 QUOTE. The attacker loses that amount each time.
 
 ### Info findings
 
 - **I-1, unsupported tokens.** Both contracts record the amount requested, not the amount received. With a fee-on-transfer token or a negative rebase they owe more than they hold, and whoever exits last is not paid in full. Nothing in the constructor detects such tokens. Tokens without 18 decimals are rejected.
 - **I-2, views during a call.** State is written before tokens move. During a transfer, a hook token can let another contract read reserves that include a deposit that has not fully arrived. The contracts' own functions are guarded; their views are not. Hook tokens are unsupported, and integrators should not price from `getReserves` inside a callback.
 - **I-3, blocked exit.** `removeLiquidity` reverts if either side rounds to zero, so that nobody burns shares for nothing. In a pool skewed until a reserve is 1 wei, holders have to wait until someone trades it back. Anyone can do that.
-- **I-4, extreme ticks.** An ask at tick 1 blocks all bids, and a bid at tick 65,535 blocks all asks, because of the post-only rule. Such an order can only be placed while the other side is empty. Taking the order clears it at a price far in the taker's favour. The test buys 0.1 BASE for 0.0001 QUOTE.
-- **I-5, no expiry.** A placement's `deadline` covers the placement only. Makers must cancel stale orders themselves.
-- **I-6, order ids.** `nextOrderId` is a `uint32`. Ids start at 1, so the limit is 2³² − 2 (about 4.3 billion) placements. After that, cancelling, taking and withdrawing still work.
-- **I-7, amount limit.** Callers that pass "max uint" as a desired amount get `Overflow`.
-- **I-8, timestamps.** A block producer can shift the time slightly. Deadlines are measured in minutes, so this does not matter here.
-- **I-9, direct transfers.** There is no `skim` or rescue function. Tokens sent without calling a function are lost.
-- **I-10, no admin.** There are no owners, roles, fee switches, pauses or upgrades. Nobody can take user funds through a privileged key, and nobody can stop the contracts if a bug is found.
+- **I-4, no expiry.** A placement's `deadline` covers the placement only. Makers must cancel stale orders themselves.
+- **I-5, order ids.** `nextOrderId` is a `uint32`. Ids start at 1, so the limit is 2³² − 2 (about 4.3 billion) placements. After that, cancelling, taking and withdrawing still work.
+- **I-6, amount limit.** Callers that pass "max uint" as a desired amount get `Overflow`.
+- **I-7, timestamps.** A block producer can shift the time slightly. Deadlines are measured in minutes, so this does not matter here.
+- **I-8, direct transfers.** There is no `skim` or rescue function. Tokens sent without calling a function are lost.
+- **I-9, no admin.** There are no owners, roles, fee switches, pauses or upgrades. Nobody can take user funds through a privileged key, and nobody can stop the contracts if a bug is found.
 
 ## Other topics reviewed
 
@@ -182,7 +189,7 @@ Both passes ran without a path filter. The output is in `results/`.
 
 There are no High, Medium or Low findings in `src/`, and no High or Medium finding is unresolved.
 
-**This pass cannot see reentrancy.** OpenZeppelin 5.7's `SafeERC20` makes its calls in inline assembly, and Slither does not treat those as external calls. This was found by planting a reentrancy bug in `withdraw` in a copy of the code: Slither reported nothing.
+**This pass cannot see reentrancy.** OpenZeppelin 5.7's `SafeERC20` makes its calls in inline assembly, and Slither does not treat those as external calls. This was found by planting a reentrancy bug in `withdraw` in a copy of the code: Slither reported no reentrancy (`slither_controls.json`).
 
 **Pass 2: the same code with `SafeERC20` swapped for plain ERC-20 calls** (`slither_plain_calls.json`, 58 findings). On this copy Slither does report the planted bug (`reentrancy-no-eth`, Medium). On the real logic it reports **no reentrancy finding**. That depends partly on the guards: with every `nonReentrant` also removed, it reports six Low `reentrancy-events` findings: six of the seven functions that move tokens emit an event after the transfer, and `marketOrder` emits its events first. They are accepted: the guards stop re-entry, so the order of events cannot be changed. It reports no Medium or High reentrancy finding even then, which supports the checks-effects-interactions claim. The 15 extra findings are all `unchecked-transfer` (High). They are an artefact of the swap: they say the plain calls' return values are ignored, which is what `SafeERC20` checks in the real code.
 

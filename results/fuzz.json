@@ -1,0 +1,6 @@
+{
+ "tests": 12,
+ "failures": 0,
+ "min_runs": 10000,
+ "seed": "0x2a"
+}

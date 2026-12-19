@@ -8,28 +8,33 @@ Targets, benchmark design and security properties were [fixed before any contrac
 
 ## Results at a glance
 
-- **Gas:** every target passed. An AMM swap costs about the same at any size. The order book costs more, and its cost grows with each maker order filled.
-- **Price:** with equal capital, the order book was closer to mid at every size it could fill in one call. That follows from where the capital sits, not from order books being better ([why](#what-the-comparison-does-not-show)).
+<!-- gen:headline -->
+- **Targets:** every target from T2 to T11 passed. Three other expectations [did not hold](#what-missed).
+- **Gas:** an AMM swap costs about 65k at any size. A market order on the book costs 93k with one fill, and about 35k for each extra one.
+<!-- /gen:headline -->
+- **Price:** with equal capital, the order book was closer to mid than the AMM, fee included, at every tested size it filled in one call. Before its fee, the AMM is better or equal at the smallest sizes. That follows from where the capital sits, not from order books being better ([why](#what-the-comparison-does-not-show)).
 - **Size:** one order-book call stops after 32 fills. The AMM fills any size in one call, at a price that worsens quickly.
 
 ### Targets
 
 <!-- gen:targets -->
-| # | What | Opcode budget (measured vs budget) | Measured | Target | Result |
-| --- | --- | --- | --- | --- | --- |
-| T2 | AMM swap | 65,400 (-0.1%) | **65,335** gas | ≤ 80,000 | pass |
-| T3 | Market order, 1 fill | 90,200 (+3.6%) | **93,469** gas | ≤ 110,000 | pass |
-| T4 | Each extra fill (least-squares slope, 1 to 32 fills) | 32,240 (+9.5%) | **35,288** gas | ≤ 40,000 | pass |
-| T5 | Market order, 32 fills (the cap) |  | **1,181,771** gas | ≤ 1,500,000 | pass |
-| T6 | Place a limit order at an empty tick | 127,100 (+0.6%) | **127,917** gas | ≤ 150,000 | pass |
-| T7 | Cancel the only order at a tick | 49,600 (-0.9%) | **49,169** gas | ≤ 70,000 | pass |
-| T8 | Invariant violations, pool and book |  | **0** in 256 runs × 500 calls each | 0 | pass |
-| T9 | Fuzz failures, seed `0x2a` |  | **0** at 10,000 runs per test | 0 | pass |
-| T10 | Coverage of `src/` |  | **100%** of lines (225/225), **100%** of branches (100/100) | ≥ 95%, ≥ 85% | pass |
-| T11 | Unresolved Slither High/Medium ([has a blind spot](#security)) |  | **0** | 0 | pass |
+| # | What | Opcode budget (net vs budget) | Gross gas | Measured (net gas) | Target | Result |
+| --- | --- | --- | --- | --- | --- | --- |
+| T2 | AMM swap | 65,400 (-0.1%) | 65,335 | **65,335** | ≤ 80,000 | pass |
+| T3 | Market order, 1 fill | 90,200 (+3.6%) | 107,869 | **93,469** | ≤ 110,000 | pass |
+| T4 | Each extra fill (least-squares slope, 1 to 32 fills) | 32,240 (+9.5%) |  | **35,288** | ≤ 40,000 | pass |
+| T5 | Market order, 32 fills (the cap) |  | 1,477,213 | **1,181,771** | ≤ 1,500,000 | pass |
+| T6 | Place a limit order at an empty tick | 127,100 (+0.6%) | 127,917 | **127,917** | ≤ 150,000 | pass |
+| T7 | Cancel the only order at a tick | 49,600 (-0.9%) | 61,461 | **49,169** | ≤ 70,000 | pass |
+| T8 | Invariant violations, pool and book |  |  | **0** in 256 runs × 500 calls each | 0 at 256 × 500 | pass |
+| T9 | Fuzz failures, seed `0x2a` |  |  | **0** in 12 tests × 10,000 runs | 0 at 10,000 runs | pass |
+| T10 | Coverage of `src/` |  |  | **100%** of lines (225/225), **100%** of branches (100/100) | ≥ 95%, ≥ 85% | pass |
+| T11 | Unresolved Slither High/Medium ([has a blind spot](#security)) |  |  | **0** | 0 | pass |
 <!-- /gen:targets -->
 
-The budget is the gas predicted from opcode costs before the code was written. Gas is what a receipt would show: base cost and calldata included, refunds subtracted.
+The budget is the gas predicted from opcode costs before the code was written. **Net** gas is what a receipt would show, and is what the targets apply to: base cost and calldata included, refunds subtracted. **Gross** gas is before refunds.
+
+The fuzz and invariant tests use a fixed seed so that every run is repeatable. A fixed seed explores less of the input space than a new one each time, and CI runs only this seed.
 
 <!-- gen:reference -->
 T1 is a reference line, not a pass. Uniswap v2's own test suite reports 101,876 gas for a swap through its router, and the swap here costs 65,335. The two are not like for like: the v2 figure includes the router and was measured on an older gas schedule (Istanbul).
@@ -55,7 +60,7 @@ Order sizes round down to whole lots, and that purchase walks about 30,000 thin 
 
 Each venue holds 2,000,000 QUOTE of capital, valued at a mid price of 10 QUOTE per BASE. The AMM holds 100,000 BASE and 1,000,000 QUOTE. The book spreads the same value evenly over 200 price levels on each side, within ±2% of mid, with one maker order per level.
 
-![Cost of buying, by trade size. The AMM with its fee costs about 30 bp on small trades and over 1,000 bp at 10,000 BASE. The order book costs 1 bp on small trades and about 10 bp at 10,000 BASE, the largest size it fills in one call.](docs/img/slippage.svg)
+![Cost of buying, by trade size. The AMM with its fee costs about 30 bp on small trades and over 1,000 bp at 10,000 BASE. The order book costs 1 bp on small trades and about 10 bp at 10,000 BASE, the largest tested size it fills in one call.](docs/img/slippage.svg)
 
 **Buying BASE.** Cost is the average price against mid, in basis points. Positive is worse for the trader.
 
@@ -93,7 +98,7 @@ Each venue holds 2,000,000 QUOTE of capital, valued at a mid price of 10 QUOTE p
 ### Prediction P1
 
 <!-- gen:p1 -->
-- **(a)** **Hit.** At every size the book fills in one call, its all-in average price is closer to mid than the AMM's. Buying 1,000 BASE costs +1.5 bp on the book and +131.4 bp on the AMM.
+- **(a)** **Hit.** At every tested size the book fills in one call, its all-in average price is closer to mid than the AMM's. Buying 1,000 BASE costs +1.5 bp on the book and +131.4 bp on the AMM. Before its fee, the AMM is better at 1 BASE (+0.1 bp against +1.0) and level at 10 (+1.0 against +1.0).
 - **(b)** **Hit.** One call to the book fills only 80.4% of a 20,000 BASE order and 32.2% of a 50,000 BASE order. The AMM fills both in full.
 
 In (b), the cap of 32 fills per call stops the order, not a lack of liquidity. Each side of the book holds about 100,505 BASE, and the rest of the order needs more calls. A narrower book with the same capital fills 50,000 BASE in one call, at +12.98 bp. The pre-registration says concentrated capital "must run dry" on large trades. That wording was imprecise, and this is the correction.
@@ -180,7 +185,7 @@ The [self-audit](docs/security-review.md) found no Critical or High issues. Four
 No call reverted. In the book suite, 255 of 256 runs reached the 32-fill cap, and 62,923 crossing limit orders were sent and rejected, so neither check passes just because nothing tried to break it.
 <!-- /gen:invariants -->
 
-**Mutation checks.** Seven bugs planted in the order book are all caught ([`analysis/mutants.sh`](analysis/mutants.sh)). This is an ad hoc check, not a full mutation campaign.
+**Mutation checks.** 7 of 7 bugs planted in the order book are caught ([`analysis/mutants.sh`](analysis/mutants.sh)). This is an ad hoc check, not a full mutation campaign.
 
 **Slither 0.11.6, and what T11 does not cover.** Every High and Medium finding is a false positive inside OpenZeppelin, [explained one by one](docs/security-review.md#slither-triage).
 
@@ -191,7 +196,7 @@ No call reverted. In the book suite, 255 of 256 runs reached the 32-fill cap, an
 | OpenZeppelin | 1 | 9 | 0 | 31 |
 <!-- /gen:slither -->
 
-**On this code, Slither cannot see reentrancy.** OpenZeppelin makes its token transfers in inline assembly, which Slither does not treat as external calls. It missed a reentrancy bug planted as a test. A second pass, on a copy with plain transfers, does catch that bug and reports no reentrancy in the real logic. Reentrancy is also tested directly, from every guarded function into every other.
+**On this code, Slither cannot see reentrancy.** OpenZeppelin makes its token transfers in inline assembly, which Slither does not treat as external calls. It missed a reentrancy bug planted as a test. A second pass, on a copy with plain transfers, does catch that bug and reports no reentrancy in the real logic. The swap itself adds 15 High `unchecked-transfer` findings to that pass: they concern the plain calls, which the real code does not use. Reentrancy is also tested directly, from every guarded function into every other.
 
 ## Reproduce
 
@@ -213,12 +218,12 @@ pip install -r analysis/requirements.txt
 python analysis/make_tables.py      # rewrites the tables and figures here
 ```
 
-Result tables and figures are generated from [`results/`](results). CI records the results again on every push and fails if a number changes or a table is out of date.
+Result tables and figures are generated from [`results/`](results). CI records the results again for every pull request and every push to `main`, and fails if a number changes or a table is out of date.
 
 **Changes since the pre-registration** are in [the amendments](docs/preregistration-amendments.md), and none changes a target:
 
-- **A1:** gas is read with a newer Foundry cheatcode, and invariant suites fail on any revert, which is stricter than planned.
-- **A2:** records the curve-copying miss above.
+- **A1** (`b8fcf63`): gas is read with a newer Foundry cheatcode, and invariant suites fail on any revert, which is stricter than planned.
+- **A2** (`b176a6e`, wording corrected in `df3e91d`): records the curve-copying miss above.
 
 ## How this was made
 

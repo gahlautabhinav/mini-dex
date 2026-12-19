@@ -31,7 +31,8 @@ abstract contract HandlerBase is Test {
     }
 
     /// Test quality gate, called from afterInvariant: no action may skip (do nothing) on more than
-    /// half of its calls. Uses the stored counters, so it judges the whole history behind the state.
+    /// half of its calls. Uses the stored counters, so it judges the whole history behind the state;
+    /// analysis/invariants.py applies the same limit to each run's own calls.
     function endRun(string[4] calldata actions) external {
         for (uint256 i; i < 4; ++i) {
             bytes32 key = keccak256(bytes(actions[i]));

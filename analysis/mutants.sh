@@ -37,7 +37,10 @@ drop_guard() { # function name
 }
 
 # Control: the unmodified code passes both suites, so a failure below is caused by the mutant.
-FOUNDRY_INVARIANT_RUNS=24 forge test --match-contract 'MiniBookTest|MiniBookInvariant' >/dev/null 2>&1
+FOUNDRY_INVARIANT_RUNS=24 forge test --match-contract 'MiniBookTest|MiniBookInvariant' >control.txt 2>&1 || {
+    cat control.txt >&2
+    exit 1
+}
 
 mutant "post-only checks removed" MiniBookInvariant \
     "s.replace('if (exists && tick >= bestAsk_) revert WouldCross();', '').replace('if (exists && tick <= bestBid_) revert WouldCross();', '')"
