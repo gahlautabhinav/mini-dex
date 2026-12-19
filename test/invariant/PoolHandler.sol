@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {Test} from "forge-std/Test.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {MiniPool} from "../../src/MiniPool.sol";
 import {MockERC20} from "../mocks/MockERC20.sol";
+import {HandlerBase} from "./HandlerBase.sol";
 
 /// @notice Bounded handler: every action clamps its inputs to a range that succeeds,
 ///         and returns early only when no valid action exists. Intentional reverts: none.
-contract PoolHandler is Test {
+contract PoolHandler is HandlerBase {
     uint256 constant FAR = type(uint256).max;
     uint256 constant ACTOR_FUNDS = 1e30;
 
@@ -21,8 +21,6 @@ contract PoolHandler is Test {
     bool public sqrtKPerShareDecreased;
     uint256 public donated0;
     uint256 public donated1;
-    mapping(bytes32 => uint256) public calls;
-    mapping(bytes32 => uint256) public skips;
 
     constructor(MiniPool pool_, MockERC20 t0_, MockERC20 t1_) {
         (pool, t0, t1) = (pool_, t0_, t1_);
@@ -43,7 +41,7 @@ contract PoolHandler is Test {
     // ------------------------------------------------------------------ actions
 
     function swap(uint256 actorSeed, uint256 amountIn, bool zeroForOne) external {
-        calls[keccak256("swap")]++;
+        _call("swap");
         address a = actors[actorSeed % 3];
         (uint256 r0, uint256 r1) = _reserves();
         (uint256 rIn, uint256 rOut) = zeroForOne ? (r0, r1) : (r1, r0);
@@ -63,7 +61,7 @@ contract PoolHandler is Test {
     }
 
     function add(uint256 actorSeed, uint256 a0, uint256 a1) external {
-        calls[keccak256("add")]++;
+        _call("add");
         (uint256 min0, uint256 min1) = _minDeposit();
         // Start at the seeded actor and take the first one that can afford the minimum deposit.
         address a;
@@ -100,7 +98,7 @@ contract PoolHandler is Test {
     }
 
     function remove(uint256 actorSeed, uint256 shares) external {
-        calls[keccak256("remove")]++;
+        _call("remove");
         // Start at the seeded actor and take the first one that holds shares.
         address a;
         uint256 held;
@@ -123,7 +121,7 @@ contract PoolHandler is Test {
 
     /// Plain transfer to the pool: must not change reserves or share value.
     function donate(uint256 actorSeed, uint256 amount, bool token0) external {
-        calls[keccak256("donate")]++;
+        _call("donate");
         address a = actors[actorSeed % 3];
         MockERC20 t = token0 ? t0 : t1;
         uint256 bal = t.balanceOf(a);
@@ -169,13 +167,7 @@ contract PoolHandler is Test {
         if (!ok) sqrtKPerShareDecreased = true;
     }
 
-    function _skip(string memory action) internal {
-        skips[keccak256(bytes(action))]++;
-    }
-
-    /// Calls and skips for one action in the current run.
-    function stats(string calldata action) external view returns (uint256, uint256) {
-        bytes32 key = keccak256(bytes(action));
-        return (calls[key], skips[key]);
+    function _logPath() internal pure override returns (string memory) {
+        return "results/invariants/pool.log";
     }
 }

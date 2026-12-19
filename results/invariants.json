@@ -1,0 +1,58 @@
+{
+ "pool": {
+  "runs": 256,
+  "calls": 128000,
+  "reverts": 0,
+  "actions": {
+   "add": {
+    "calls": 32060,
+    "skips": 2180,
+    "worst_run_skip_pct": 27.9
+   },
+   "donate": {
+    "calls": 32144,
+    "skips": 476,
+    "worst_run_skip_pct": 11.7
+   },
+   "remove": {
+    "calls": 31903,
+    "skips": 845,
+    "worst_run_skip_pct": 22.0
+   },
+   "swap": {
+    "calls": 31893,
+    "skips": 1831,
+    "worst_run_skip_pct": 26.1
+   }
+  }
+ },
+ "book": {
+  "runs": 256,
+  "calls": 128000,
+  "reverts": 0,
+  "actions": {
+   "cancel": {
+    "calls": 31876,
+    "skips": 1252,
+    "worst_run_skip_pct": 24.1
+   },
+   "market": {
+    "calls": 32246,
+    "skips": 1247,
+    "worst_run_skip_pct": 24.0
+   },
+   "place": {
+    "calls": 32042,
+    "skips": 0,
+    "worst_run_skip_pct": 0.0
+   },
+   "withdraw": {
+    "calls": 31836,
+    "skips": 386,
+    "worst_run_skip_pct": 14.8
+   }
+  },
+  "runs_reaching_32_fills": 255,
+  "crossing_orders_rejected": 62923
+ }
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates every file in results/. Run inside Linux or WSL from the repo root.
+# Regenerates every file in results/ (about 15 minutes). Run inside Linux or WSL from the repo root.
 # Needs forge and slither on PATH.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -8,8 +8,23 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p results
 
+copy() { # a throwaway copy of the project, so that nothing here is edited or slowed down by this disk
+    mkdir "$1"
+    cp -r src test lib analysis foundry.toml remappings.txt "$1"
+}
+
 # Gas (T1-T7), slippage (P1), generated flow, dust wall.
 MINIDEX_RECORD=1 forge test --match-path 'test/bench/*'
+
+# T8. Every handler call is logged as it runs, and the log must match forge's own count.
+copy "$tmp/inv"
+(
+    cd "$tmp/inv"
+    mkdir -p results/invariants
+    MINIDEX_RECORD=1 forge test --match-path 'test/invariant/*' >forge.txt
+    /usr/bin/python3 analysis/invariants.py forge.txt
+)
+cp "$tmp/inv/results/invariants.json" results/
 
 # T10. Invariants and benches are left out: coverage builds without the optimizer, so gas limits do
 # not apply, and unit plus fuzz tests alone must reach the floors.
@@ -46,7 +61,9 @@ with open(sys.argv[2], "w", newline="\n") as f:
 PY
 }
 run_slither . results/slither.json
-mkdir "$tmp/plain"
-cp -r src lib foundry.toml remappings.txt "$tmp/plain"
+copy "$tmp/plain"
 sed -i 's/\.safeTransferFrom(/.transferFrom(/; s/\.safeTransfer(/.transfer(/' "$tmp"/plain/src/*.sol
 run_slither "$tmp/plain" results/slither_plain_calls.json
+
+# Seven planted bugs; writes results/mutants.txt.
+bash analysis/mutants.sh

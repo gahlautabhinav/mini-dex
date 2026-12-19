@@ -34,28 +34,8 @@ contract MiniBookInvariant is Test {
         targetContract(address(handler));
     }
 
-    /// Test quality gate and optional recording, as in MiniPoolInvariant.
     function afterInvariant() public {
-        string[4] memory actions = ["place", "cancel", "market", "withdraw"];
-        bool record = vm.envOr("MINIDEX_RECORD", false);
-        for (uint256 i; i < 4; ++i) {
-            (uint256 c, uint256 sk) = handler.stats(actions[i]);
-            if (c >= 20) assertLe(sk * 2, c, actions[i]);
-            if (record) {
-                vm.writeLine(
-                    "results/invariants/book.csv",
-                    string.concat(actions[i], ",", vm.toString(c), ",", vm.toString(sk))
-                );
-            }
-        }
-        // Evidence that invariants 8 and 9 are not vacuous in this run.
-        if (record) {
-            vm.writeLine("results/invariants/book.csv", string.concat("maxFills,", vm.toString(handler.maxFillsSeen()), ",0"));
-            vm.writeLine(
-                "results/invariants/book.csv",
-                string.concat("crossingAttempts,", vm.toString(handler.crossingAttempts()), ",0")
-            );
-        }
+        handler.endRun(["place", "cancel", "market", "withdraw"]);
     }
 
     /// 5. Per token: book balance = escrow of open orders + maker credits.

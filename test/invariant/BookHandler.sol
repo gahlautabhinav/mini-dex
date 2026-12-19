@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {Test} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {MiniBook} from "../../src/MiniBook.sol";
 import {MockERC20} from "../mocks/MockERC20.sol";
+import {HandlerBase} from "./HandlerBase.sol";
 
 /// @notice Bounded handler for MiniBook: every action clamps its inputs to a range that succeeds,
 ///         and skips only when no valid action exists (counted, gated in afterInvariant).
-contract BookHandler is Test {
+contract BookHandler is HandlerBase {
     uint256 constant FAR = type(uint256).max;
     uint256 constant ACTOR_FUNDS = 1e30;
     /// Bids rest in [LO, HI - 1], asks in [LO + 1, HI], so a crossing price can always be moved
@@ -24,10 +24,7 @@ contract BookHandler is Test {
 
     uint32[] internal _live;
     uint256 public maxFillsSeen;
-    uint256 public crossingAttempts;
     bool public crossingAccepted;
-    mapping(bytes32 => uint256) public calls;
-    mapping(bytes32 => uint256) public skips;
 
     constructor(MiniBook book_, MockERC20 base_, MockERC20 quote_) {
         (book, base, quote) = (book_, base_, quote_);
@@ -48,7 +45,7 @@ contract BookHandler is Test {
     /// Rest 1-4 orders (one actor, independent sides and ticks), so the book stays populated:
     /// cancels and market orders remove orders too.
     function place(uint256 actorSeed, uint256 seed) external {
-        calls[keccak256("place")]++;
+        _call("place");
         address maker = actors[actorSeed % 4];
         uint256 r = uint256(keccak256(abi.encode(seed)));
         if (r % 16 == 0) {
@@ -77,7 +74,7 @@ contract BookHandler is Test {
 
     /// A crossing limit order must revert with WouldCross, whatever its size or price.
     function _expectCrossRejected(address maker, bool isBid, uint16 tick, uint64 lots) internal {
-        ++crossingAttempts;
+        _log("X", ""); // evidence that invariant 8 is not vacuous
         vm.prank(maker);
         try book.placeLimit(isBid, tick, lots, FAR) {
             crossingAccepted = true;
@@ -87,7 +84,7 @@ contract BookHandler is Test {
     }
 
     function cancel(uint256 orderSeed) external {
-        calls[keccak256("cancel")]++;
+        _call("cancel");
         uint256 n = _live.length;
         if (n == 0) return _skip("cancel");
         uint256 i = orderSeed % n;
@@ -99,14 +96,14 @@ contract BookHandler is Test {
     }
 
     function market(uint256 actorSeed, bool isBuy, uint256 lotsSeed, uint256 worstSeed) external {
-        calls[keccak256("market")]++;
+        _call("market");
         if (!_market(actors[actorSeed % 4], isBuy, uint64(bound(lotsSeed, 1, 10_000)), worstSeed)) _skip("market");
     }
 
     /// Withdraw some maker's credit. With no credit anywhere, first make a one-order fill so the
     /// withdraw path is still exercised; skip only if the book is empty too.
     function withdraw(uint256 actorSeed, bool isBase) external {
-        calls[keccak256("withdraw")]++;
+        _call("withdraw");
         if (_withdrawAny(actorSeed, isBase)) return;
         if (_market(actors[actorSeed % 4], isBase, 1, 0) && _withdrawAny(actorSeed, isBase)) return;
         _skip("withdraw");
@@ -123,6 +120,7 @@ contract BookHandler is Test {
         uint16 worst = uint16(isBuy ? bound(worstSeed, best, HI) : bound(worstSeed, LO, best));
         vm.prank(taker);
         (,, uint256 fills) = book.marketOrder(isBuy, lots, worst, 0, FAR);
+        _log("F,", vm.toString(fills)); // evidence that invariant 9 is not vacuous
         if (fills > maxFillsSeen) maxFillsSeen = fills;
         _prune();
         return true;
@@ -152,11 +150,6 @@ contract BookHandler is Test {
         return _live[i];
     }
 
-    function stats(string calldata action) external view returns (uint256, uint256) {
-        bytes32 key = keccak256(bytes(action));
-        return (calls[key], skips[key]);
-    }
-
     /// Drop ids that the last market order filled or auto-cancelled.
     function _prune() internal {
         uint256 i;
@@ -170,7 +163,7 @@ contract BookHandler is Test {
         }
     }
 
-    function _skip(string memory action) internal {
-        skips[keccak256(bytes(action))]++;
+    function _logPath() internal pure override returns (string memory) {
+        return "results/invariants/book.log";
     }
 }
