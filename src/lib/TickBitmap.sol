@@ -37,7 +37,7 @@ library TickBitmap {
         uint256 s = b.summary;
         if (s == 0) return (false, 0);
         uint256 w = _lsb(s);
-        return (true, uint16((w << 8) | _lsb(b.words[w])));
+        return (true, _tick(w, _lsb(b.words[w])));
     }
 
     /// @notice Highest set tick. Reads 2 words.
@@ -45,19 +45,19 @@ library TickBitmap {
         uint256 s = b.summary;
         if (s == 0) return (false, 0);
         uint256 w = Math.log2(s);
-        return (true, uint16((w << 8) | Math.log2(b.words[w])));
+        return (true, _tick(w, Math.log2(b.words[w])));
     }
 
     /// @notice Lowest set tick >= `tick`. Reads at most 3 words.
     function nextAtOrAbove(Bitmap storage b, uint16 tick) internal view returns (bool found, uint16 next) {
         (uint256 w, uint256 bit) = (uint256(tick) >> 8, uint256(tick) & 0xff);
         uint256 masked = b.words[w] & ~((1 << bit) - 1);
-        if (masked != 0) return (true, uint16((w << 8) | _lsb(masked)));
+        if (masked != 0) return (true, _tick(w, _lsb(masked)));
         if (w == 255) return (false, 0);
         uint256 s = (b.summary >> (w + 1)) << (w + 1);
         if (s == 0) return (false, 0);
         uint256 w2 = _lsb(s);
-        return (true, uint16((w2 << 8) | _lsb(b.words[w2])));
+        return (true, _tick(w2, _lsb(b.words[w2])));
     }
 
     /// @notice Highest set tick <= `tick`. Reads at most 3 words.
@@ -65,11 +65,17 @@ library TickBitmap {
         (uint256 w, uint256 bit) = (uint256(tick) >> 8, uint256(tick) & 0xff);
         uint256 mask = bit == 255 ? type(uint256).max : (1 << (bit + 1)) - 1;
         uint256 masked = b.words[w] & mask;
-        if (masked != 0) return (true, uint16((w << 8) | Math.log2(masked)));
+        if (masked != 0) return (true, _tick(w, Math.log2(masked)));
         uint256 s = b.summary & ((1 << w) - 1);
         if (s == 0) return (false, 0);
         uint256 w2 = Math.log2(s);
-        return (true, uint16((w2 << 8) | Math.log2(b.words[w2])));
+        return (true, _tick(w2, Math.log2(b.words[w2])));
+    }
+
+    /// @dev Word index and bit index are both <= 255, so the result always fits in uint16.
+    function _tick(uint256 w, uint256 bit) private pure returns (uint16) {
+        // forge-lint: disable-next-line(unsafe-typecast)
+        return uint16((w << 8) | bit);
     }
 
     /// @dev Index of the least significant set bit; x must be non-zero.

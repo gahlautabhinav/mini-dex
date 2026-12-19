@@ -165,7 +165,10 @@ contract MiniPool is ERC20, ReentrancyGuardTransient {
 
     function _setReserves(uint256 r0, uint256 r1) private {
         if (r0 > type(uint112).max || r1 > type(uint112).max) revert Overflow();
+        // Both casts are safe: checked against type(uint112).max on the line above.
+        // forge-lint: disable-next-line(unsafe-typecast)
         reserve0 = uint112(r0);
+        // forge-lint: disable-next-line(unsafe-typecast)
         reserve1 = uint112(r1);
     }
 }
