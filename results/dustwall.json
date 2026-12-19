@@ -1,0 +1,12 @@
+{
+  "distinct_addresses_32": {
+    "attacker_gas_net": 3550720,
+    "ratio_x100": 334,
+    "taker_extra_gas_net": 1061732
+  },
+  "one_address": {
+    "attacker_gas_net": 3550720,
+    "ratio_x100": 684,
+    "taker_extra_gas_net": 518612
+  }
+}

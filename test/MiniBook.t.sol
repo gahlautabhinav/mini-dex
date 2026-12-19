@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {console2} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 import {MiniBook} from "../src/MiniBook.sol";
@@ -10,9 +9,11 @@ import {ReentrantERC20} from "./mocks/ReentrantERC20.sol";
 import {FeeOnTransferERC20} from "./mocks/FeeOnTransferERC20.sol";
 import {RebasingERC20} from "./mocks/RebasingERC20.sol";
 import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
-import {GasLib} from "./bench/GasLib.sol";
+import {Test, stdError, stdStorage, StdStorage} from "forge-std/Test.sol";
 
-contract MiniBookTest is GasLib {
+contract MiniBookTest is Test {
+    using stdStorage for StdStorage;
+
     uint256 constant FAR = type(uint256).max;
     uint256 constant LOT = 1e15;
 
@@ -95,6 +96,7 @@ contract MiniBookTest is GasLib {
     function test_place_bid_escrow() public {
         _place(alice, true, 9_999, 500);
         assertEq(quote.balanceOf(address(book)), _q(500, 9_999));
+        assertEq(book.quoteFor(500, 9_999), _q(500, 9_999));
         (bool e, uint16 t) = book.bestBid();
         assertTrue(e);
         assertEq(t, 9_999);
@@ -392,16 +394,69 @@ contract MiniBookTest is GasLib {
     function test_knockout_oneLotRemovesMinimumOrder() public {
         uint256 b0 = base.balanceOf(alice);
         _place(alice, false, 10_001, 100);
-        (, uint256 placeGas) = _receiptGas();
         _buy(1, 10_001);
-        (, uint256 knockGas) = _receiptGas();
-        console2.log("knockout: maker place / taker 1-lot", placeGas, knockGas);
         assertFalse(book.isLive(false, 10_001));
         vm.startPrank(alice);
         book.withdraw(IERC20(address(base)));
         assertEq(book.withdraw(IERC20(address(quote))), _q(1, 10_001));
         vm.stopPrank();
         assertEq(b0 - base.balanceOf(alice), LOT); // sold exactly 1 lot, the rest came back
+    }
+
+    /// The same holds for an order of any size: a take that leaves 1-99 lots removes it. The taker
+    /// must buy everything but that remainder, so at most 99 lots are knocked out per maker order.
+    function testFuzz_knockout_anySize(uint64 lots, uint64 rest) public {
+        lots = uint64(bound(lots, 100, 1e9));
+        rest = uint64(bound(rest, 1, 99));
+        _place(alice, false, 10_001, lots);
+        (uint64 filled,,) = _buy(lots - rest, 10_001);
+        assertEq(filled, lots - rest);
+        assertFalse(book.isLive(false, 10_001));
+        assertEq(book.credit(alice, IERC20(address(base))), uint256(rest) * LOT);
+    }
+
+    /// A maker's order in the mempool can be made to revert: someone rests the other side at its price.
+    function test_frontRun_postOnlyOrderReverts() public {
+        _place(bob, true, 10_000, 100); // seen alice's pending ask at 10,000
+        vm.prank(alice);
+        vm.expectRevert(MiniBook.WouldCross.selector);
+        book.placeLimit(false, 10_000, 5_000, FAR);
+    }
+
+    /// A minimum ask at tick 1 blocks every bid until someone takes it, which costs almost nothing.
+    function test_extremeTick_blocksOtherSideUntilTaken() public {
+        _place(alice, false, 1, 100);
+        vm.prank(carol);
+        vm.expectRevert(MiniBook.WouldCross.selector);
+        book.placeLimit(true, 9_999, 100, FAR);
+        uint256 q0 = quote.balanceOf(bob);
+        _buy(100, 1);
+        assertEq(q0 - quote.balanceOf(bob), _q(100, 1)); // 0.0001 QUOTE for 0.1 BASE
+        _place(carol, true, 9_999, 100);
+    }
+
+    /// The deadline guards the placement only: a resting order stays fillable until cancelled.
+    function test_restingOrder_hasNoExpiry() public {
+        vm.prank(alice);
+        book.placeLimit(false, 10_001, 100, block.timestamp + 1);
+        vm.warp(block.timestamp + 365 days);
+        (uint64 filled,,) = _buy(100, 10_001);
+        assertEq(filled, 100);
+    }
+
+    /// After 2^32 - 1 orders no new order can be placed; everything else keeps working.
+    function test_orderIdExhaustion_onlyStopsPlacing() public {
+        _place(alice, false, 10_001, 100);
+        _place(alice, false, 10_002, 100);
+        stdstore.enable_packed_slots().target(address(book)).sig("nextOrderId()").checked_write(type(uint32).max);
+        vm.prank(alice);
+        vm.expectRevert(stdError.arithmeticError);
+        book.placeLimit(false, 10_003, 100, FAR);
+        _buy(100, 10_001);
+        vm.startPrank(alice);
+        book.cancel(2);
+        book.withdraw(IERC20(address(quote)));
+        vm.stopPrank();
     }
 
     /// Unsupported: with a fee-on-transfer token the book receives less than it records as escrow.
@@ -500,63 +555,5 @@ contract MiniBookTest is GasLib {
         assertEq(book.withdraw(IERC20(address(base))), uint256(lots) * LOT);
         assertEq(base.balanceOf(alice) - b0, uint256(lots) * LOT);
         assertEq(base.balanceOf(address(book)), 0);
-    }
-
-    // ---------------------------------------------------------------- ad-hoc gas (CLOB case; scripted bench is Task 11)
-
-    /// Distinct makers with non-zero balances of both tokens, one 100-lot ask per tick from 10,001.
-    function _gasBook(uint16 nAsks) internal {
-        _place(alice, true, 9_999, 100); // a bid, so the post-only check reads a live side
-        for (uint16 i; i < nAsks; ++i) {
-            address m = address(uint160(0x10_000 + i));
-            _fund(m, base, quote, address(book));
-            _place(m, false, 10_001 + i, 100);
-        }
-    }
-
-    function test_gas_market_1fill_T3() public {
-        _gasBook(2); // tick 10,002 keeps the bitmap word non-zero
-        vm.prank(bob);
-        book.marketOrder(true, 100, 10_100, 0, block.timestamp + 1);
-        (uint256 gross, uint256 net) = _receiptGas();
-        console2.log("market 1 fill gross/net", gross, net);
-        assertLe(net, 110_000);
-    }
-
-    function test_gas_market_marginal_T4_T5() public {
-        _gasBook(33); // one order stays after 32 fills, so the bitmap word never empties
-        uint256[] memory nets = new uint256[](32);
-        for (uint64 k = 1; k <= 32; ++k) {
-            uint256 snap = vm.snapshotState();
-            vm.prank(bob);
-            (,, uint256 fills) = book.marketOrder(true, 100 * k, 10_100, 0, block.timestamp + 1);
-            (, nets[k - 1]) = _receiptGas();
-            assertEq(fills, k);
-            vm.revertToState(snap);
-        }
-        uint256 slope = _slope(nets);
-        console2.log("market 32 fills net", nets[31]);
-        console2.log("marginal net per extra fill (least squares, k = 1..32)", slope);
-        assertLe(slope, 40_000);
-        assertLe(nets[31], 1_500_000);
-    }
-
-    function test_gas_place_T6() public {
-        _gasBook(1);
-        vm.prank(alice);
-        book.placeLimit(false, 10_010, 100, block.timestamp + 1); // empty tick, same bitmap word
-        (uint256 gross, uint256 net) = _receiptGas();
-        console2.log("placeLimit gross/net", gross, net);
-        assertLe(net, 150_000);
-    }
-
-    function test_gas_cancel_T7() public {
-        _gasBook(1);
-        uint32 id = _place(alice, false, 10_010, 100);
-        vm.prank(alice);
-        book.cancel(id);
-        (uint256 gross, uint256 net) = _receiptGas();
-        console2.log("cancel gross/net", gross, net);
-        assertLe(net, 70_000);
     }
 }

@@ -1,0 +1,155 @@
+{
+  "cancel_soleOrder": {
+    "gross": 61461,
+    "net": 49169
+  },
+  "knockout_take_freshCredit": {
+    "gross": 132185,
+    "net": 117785
+  },
+  "knockout_take_warmCredit": {
+    "gross": 97985,
+    "net": 83585
+  },
+  "knockout_victim_withdrawEscrow": {
+    "gross": 45043,
+    "net": 40243
+  },
+  "market_k1": {
+    "gross": 107869,
+    "net": 93469
+  },
+  "market_k10": {
+    "gross": 505429,
+    "net": 404344
+  },
+  "market_k11": {
+    "gross": 549601,
+    "net": 439681
+  },
+  "market_k12": {
+    "gross": 593773,
+    "net": 475019
+  },
+  "market_k13": {
+    "gross": 637945,
+    "net": 510356
+  },
+  "market_k14": {
+    "gross": 682117,
+    "net": 545694
+  },
+  "market_k15": {
+    "gross": 726289,
+    "net": 581032
+  },
+  "market_k16": {
+    "gross": 770461,
+    "net": 616369
+  },
+  "market_k17": {
+    "gross": 814633,
+    "net": 651707
+  },
+  "market_k18": {
+    "gross": 858805,
+    "net": 687044
+  },
+  "market_k19": {
+    "gross": 902977,
+    "net": 722382
+  },
+  "market_k2": {
+    "gross": 152041,
+    "net": 123241
+  },
+  "market_k20": {
+    "gross": 947149,
+    "net": 757720
+  },
+  "market_k21": {
+    "gross": 991321,
+    "net": 793057
+  },
+  "market_k22": {
+    "gross": 1035493,
+    "net": 828395
+  },
+  "market_k23": {
+    "gross": 1079665,
+    "net": 863732
+  },
+  "market_k24": {
+    "gross": 1123837,
+    "net": 899070
+  },
+  "market_k25": {
+    "gross": 1168009,
+    "net": 934408
+  },
+  "market_k26": {
+    "gross": 1212181,
+    "net": 969745
+  },
+  "market_k27": {
+    "gross": 1256353,
+    "net": 1005083
+  },
+  "market_k28": {
+    "gross": 1300525,
+    "net": 1040420
+  },
+  "market_k29": {
+    "gross": 1344697,
+    "net": 1075758
+  },
+  "market_k3": {
+    "gross": 196225,
+    "net": 156980
+  },
+  "market_k30": {
+    "gross": 1388869,
+    "net": 1111096
+  },
+  "market_k31": {
+    "gross": 1433041,
+    "net": 1146433
+  },
+  "market_k32": {
+    "gross": 1477213,
+    "net": 1181771
+  },
+  "market_k4": {
+    "gross": 240397,
+    "net": 192318
+  },
+  "market_k5": {
+    "gross": 284569,
+    "net": 227656
+  },
+  "market_k6": {
+    "gross": 328741,
+    "net": 262993
+  },
+  "market_k7": {
+    "gross": 372913,
+    "net": 298331
+  },
+  "market_k8": {
+    "gross": 417085,
+    "net": 333668
+  },
+  "market_k9": {
+    "gross": 461257,
+    "net": 369006
+  },
+  "market_slope_net": 35288,
+  "placeLimit_emptyTick": {
+    "gross": 127917,
+    "net": 127917
+  },
+  "swapExactIn": {
+    "gross": 65335,
+    "net": 65335
+  }
+}

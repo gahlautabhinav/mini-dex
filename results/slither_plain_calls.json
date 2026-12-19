@@ -1,0 +1,466 @@
+[
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "unchecked-transfer",
+  "in_src": true,
+  "where": "src/MiniBook.sol:127",
+  "what": "MiniBook.cancel(uint32) (src/MiniBook.sol#127-138) ignores return value by base.transfer(maker,uint256(lots) * LOT) (src/MiniBook.sol#136)"
+ },
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "unchecked-transfer",
+  "in_src": true,
+  "where": "src/MiniBook.sol:127",
+  "what": "MiniBook.cancel(uint32) (src/MiniBook.sol#127-138) ignores return value by quote.transfer(maker,quoteFor(lots,tick)) (src/MiniBook.sol#135)"
+ },
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "unchecked-transfer",
+  "in_src": true,
+  "where": "src/MiniBook.sol:141",
+  "what": "MiniBook.withdraw(IERC20) (src/MiniBook.sol#141-147) ignores return value by token.transfer(msg.sender,amount) (src/MiniBook.sol#145)"
+ },
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "unchecked-transfer",
+  "in_src": true,
+  "where": "src/MiniBook.sol:154",
+  "what": "MiniBook.marketOrder(bool,uint64,uint16,uint256,uint256) (src/MiniBook.sol#154-184) ignores return value by base.transfer(msg.sender,baseTotal) (src/MiniBook.sol#179)"
+ },
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "unchecked-transfer",
+  "in_src": true,
+  "where": "src/MiniBook.sol:154",
+  "what": "MiniBook.marketOrder(bool,uint64,uint16,uint256,uint256) (src/MiniBook.sol#154-184) ignores return value by base.transferFrom(msg.sender,address(this),baseTotal) (src/MiniBook.sol#181)"
+ },
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "unchecked-transfer",
+  "in_src": true,
+  "where": "src/MiniBook.sol:154",
+  "what": "MiniBook.marketOrder(bool,uint64,uint16,uint256,uint256) (src/MiniBook.sol#154-184) ignores return value by quote.transfer(msg.sender,quoteTotal) (src/MiniBook.sol#182)"
+ },
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "unchecked-transfer",
+  "in_src": true,
+  "where": "src/MiniBook.sol:154",
+  "what": "MiniBook.marketOrder(bool,uint64,uint16,uint256,uint256) (src/MiniBook.sol#154-184) ignores return value by quote.transferFrom(msg.sender,address(this),quoteTotal) (src/MiniBook.sol#178)"
+ },
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "unchecked-transfer",
+  "in_src": true,
+  "where": "src/MiniBook.sol:92",
+  "what": "MiniBook.placeLimit(bool,uint16,uint64,uint256) (src/MiniBook.sol#92-124) ignores return value by base.transferFrom(msg.sender,address(this),uint256(lots) * LOT) (src/MiniBook.sol#122)"
+ },
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "unchecked-transfer",
+  "in_src": true,
+  "where": "src/MiniBook.sol:92",
+  "what": "MiniBook.placeLimit(bool,uint16,uint64,uint256) (src/MiniBook.sol#92-124) ignores return value by quote.transferFrom(msg.sender,address(this),quoteFor(lots,tick)) (src/MiniBook.sol#121)"
+ },
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "unchecked-transfer",
+  "in_src": true,
+  "where": "src/MiniPool.sol:104",
+  "what": "MiniPool.removeLiquidity(uint256,uint256,uint256,address,uint256) (src/MiniPool.sol#104-125) ignores return value by token0.transfer(to,amount0) (src/MiniPool.sol#121-122)"
+ },
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "unchecked-transfer",
+  "in_src": true,
+  "where": "src/MiniPool.sol:104",
+  "what": "MiniPool.removeLiquidity(uint256,uint256,uint256,address,uint256) (src/MiniPool.sol#104-125) ignores return value by token1.transfer(to,amount1) (src/MiniPool.sol#123-124)"
+ },
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "unchecked-transfer",
+  "in_src": true,
+  "where": "src/MiniPool.sol:130",
+  "what": "MiniPool.swapExactIn(bool,uint256,uint256,address,uint256) (src/MiniPool.sol#130-147) ignores return value by tIn.transferFrom(msg.sender,address(this),amountIn) (src/MiniPool.sol#144-145)"
+ },
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "unchecked-transfer",
+  "in_src": true,
+  "where": "src/MiniPool.sol:130",
+  "what": "MiniPool.swapExactIn(bool,uint256,uint256,address,uint256) (src/MiniPool.sol#130-147) ignores return value by tOut.transfer(to,amountOut) (src/MiniPool.sol#145-146)"
+ },
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "unchecked-transfer",
+  "in_src": true,
+  "where": "src/MiniPool.sol:63",
+  "what": "MiniPool.addLiquidity(uint256,uint256,uint256,uint256,address,uint256) (src/MiniPool.sol#63-103) ignores return value by token0.transferFrom(msg.sender,address(this),amount0) (src/MiniPool.sol#98-100)"
+ },
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "unchecked-transfer",
+  "in_src": true,
+  "where": "src/MiniPool.sol:63",
+  "what": "MiniPool.addLiquidity(uint256,uint256,uint256,uint256,address,uint256) (src/MiniPool.sol#63-103) ignores return value by token1.transferFrom(msg.sender,address(this),amount1) (src/MiniPool.sol#101-102"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "Medium",
+  "check": "costly-loop",
+  "in_src": true,
+  "where": "src/MiniBook.sol:247",
+  "what": "MiniBook._remove(uint32,uint64) (src/MiniBook.sol#247-263) has costly operations inside a loop:"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "pragma",
+  "in_src": true,
+  "where": "lib/openzeppelin-contracts/contracts/interfaces/IERC1363.sol:4",
+  "what": "6 different versions of Solidity are used:"
+ },
+ {
+  "impact": "High",
+  "confidence": "Medium",
+  "check": "incorrect-exp",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:206",
+  "what": "Math.mulDiv(uint256,uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#206-277) has bitwise-xor operator ^ instead of the exponentiation operator **:"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol:169",
+  "what": "SafeERC20.tryGetDecimals(IERC20) (lib/openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol#169-177) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol:188",
+  "what": "SafeERC20._safeTransfer(IERC20,address,uint256,bool) (lib/openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol#188-212) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol:224",
+  "what": "SafeERC20._safeTransferFrom(IERC20,address,address,uint256,bool) (lib/openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol#224-256) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol:267",
+  "what": "SafeERC20._safeApprove(IERC20,address,uint256,bool) (lib/openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol#267-291) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/Panic.sol:50",
+  "what": "Panic.panic(uint256) (lib/openzeppelin-contracts/contracts/utils/Panic.sol#50-56) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol:106",
+  "what": "TransientSlot.tstore(TransientSlot.AddressSlot,address) (lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol#106-110) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol:115",
+  "what": "TransientSlot.tload(TransientSlot.BooleanSlot) (lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol#115-119) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol:124",
+  "what": "TransientSlot.tstore(TransientSlot.BooleanSlot,bool) (lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol#124-128) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol:133",
+  "what": "TransientSlot.tload(TransientSlot.Bytes32Slot) (lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol#133-137) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol:142",
+  "what": "TransientSlot.tstore(TransientSlot.Bytes32Slot,bytes32) (lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol#142-146) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol:151",
+  "what": "TransientSlot.tload(TransientSlot.Uint256Slot) (lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol#151-155) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol:160",
+  "what": "TransientSlot.tstore(TransientSlot.Uint256Slot,uint256) (lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol#160-164) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol:169",
+  "what": "TransientSlot.tload(TransientSlot.Int256Slot) (lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol#169-173) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol:178",
+  "what": "TransientSlot.tstore(TransientSlot.Int256Slot,int256) (lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol#178-182) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol:97",
+  "what": "TransientSlot.tload(TransientSlot.AddressSlot) (lib/openzeppelin-contracts/contracts/utils/TransientSlot.sol#97-101) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:102",
+  "what": "Math.tryMod(uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#102-110) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:206",
+  "what": "Math.mulDiv(uint256,uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#206-277) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:25",
+  "what": "Math.add512(uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#25-30) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:37",
+  "what": "Math.mul512(uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#37-46) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:411",
+  "what": "Math.tryModExp(uint256,uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#411-435) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:451",
+  "what": "Math.tryModExp(bytes,bytes,bytes) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#451-473) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:478",
+  "what": "Math._zeroBytes(bytes) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#478-490) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:619",
+  "what": "Math.log2(uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#619-658) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:73",
+  "what": "Math.tryMul(uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#73-84) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:89",
+  "what": "Math.tryDiv(uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#89-97) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "assembly",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/SafeCast.sol:1157",
+  "what": "SafeCast.toUint(bool) (lib/openzeppelin-contracts/contracts/utils/math/SafeCast.sol#1157-1161) uses assembly"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "solc-version",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/interfaces/IERC1363.sol:4",
+  "what": "Version constraint >=0.6.2 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "solc-version",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/interfaces/IERC165.sol:4",
+  "what": "Version constraint >=0.4.16 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "solc-version",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/interfaces/draft-IERC6093.sol:4",
+  "what": "Version constraint >=0.8.4 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "High",
+  "check": "solc-version",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/token/ERC20/ERC20.sol:4",
+  "what": "Version constraint ^0.8.20 contains known severe issues (https://solidity.readthedocs.io/en/latest/bugs.html)"
+ },
+ {
+  "impact": "Informational",
+  "confidence": "Medium",
+  "check": "too-many-digits",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:619",
+  "what": "Math.log2(uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#619-658) uses literals with too many digits:"
+ },
+ {
+  "impact": "Medium",
+  "confidence": "Medium",
+  "check": "divide-before-multiply",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:206",
+  "what": "Math.mulDiv(uint256,uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:"
+ },
+ {
+  "impact": "Medium",
+  "confidence": "Medium",
+  "check": "divide-before-multiply",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:206",
+  "what": "Math.mulDiv(uint256,uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:"
+ },
+ {
+  "impact": "Medium",
+  "confidence": "Medium",
+  "check": "divide-before-multiply",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:206",
+  "what": "Math.mulDiv(uint256,uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:"
+ },
+ {
+  "impact": "Medium",
+  "confidence": "Medium",
+  "check": "divide-before-multiply",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:206",
+  "what": "Math.mulDiv(uint256,uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:"
+ },
+ {
+  "impact": "Medium",
+  "confidence": "Medium",
+  "check": "divide-before-multiply",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:206",
+  "what": "Math.mulDiv(uint256,uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:"
+ },
+ {
+  "impact": "Medium",
+  "confidence": "Medium",
+  "check": "divide-before-multiply",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:206",
+  "what": "Math.mulDiv(uint256,uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:"
+ },
+ {
+  "impact": "Medium",
+  "confidence": "Medium",
+  "check": "divide-before-multiply",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:206",
+  "what": "Math.mulDiv(uint256,uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:"
+ },
+ {
+  "impact": "Medium",
+  "confidence": "Medium",
+  "check": "divide-before-multiply",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:206",
+  "what": "Math.mulDiv(uint256,uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#206-277) performs a multiplication on the result of a division:"
+ },
+ {
+  "impact": "Medium",
+  "confidence": "Medium",
+  "check": "divide-before-multiply",
+  "in_src": false,
+  "where": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol:317",
+  "what": "Math.invMod(uint256,uint256) (lib/openzeppelin-contracts/contracts/utils/math/Math.sol#317-363) performs a multiplication on the result of a division:"
+ }
+]

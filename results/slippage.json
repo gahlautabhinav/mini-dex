@@ -1,0 +1,504 @@
+{
+  "P1a_hit": true,
+  "P1b_hit": true,
+  "amm": {
+    "buy_1": {
+      "cost_bp_e4": 301905,
+      "cost_noFee_bp_e4": 1000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 65353,
+      "price_e18": 10030190572718164494
+    },
+    "buy_10": {
+      "cost_bp_e4": 310933,
+      "cost_noFee_bp_e4": 10001,
+      "fill_fraction_bp": 10000,
+      "gas_net": 65365,
+      "price_e18": 10031093380150452357
+    },
+    "buy_100": {
+      "cost_bp_e4": 401304,
+      "cost_noFee_bp_e4": 100100,
+      "fill_fraction_bp": 10000,
+      "gas_net": 65365,
+      "price_e18": 10040130401213650962
+    },
+    "buy_1000": {
+      "cost_bp_e4": 1314043,
+      "cost_noFee_bp_e4": 1010101,
+      "fill_fraction_bp": 10000,
+      "gas_net": 65377,
+      "price_e18": 10131404313951956880
+    },
+    "buy_10000": {
+      "cost_bp_e4": 11445447,
+      "cost_noFee_bp_e4": 11111111,
+      "fill_fraction_bp": 10000,
+      "gas_net": 65377,
+      "price_e18": 11144544745347152568
+    },
+    "buy_20000": {
+      "cost_bp_e4": 25376128,
+      "cost_noFee_bp_e4": 25000000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 65377,
+      "price_e18": 12537612838515546639
+    },
+    "buy_50000": {
+      "cost_bp_e4": 100601805,
+      "cost_noFee_bp_e4": 100000000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 65377,
+      "price_e18": "20060180541624874623"
+    },
+    "sell_1": {
+      "cost_bp_e4": 300993,
+      "cost_noFee_bp_e4": 999,
+      "fill_fraction_bp": 10000,
+      "gas_net": 65335,
+      "price_e18": 9969900600091017092
+    },
+    "sell_10": {
+      "cost_bp_e4": 309939,
+      "cost_noFee_bp_e4": 9999,
+      "fill_fraction_bp": 10000,
+      "gas_net": 65335,
+      "price_e18": 9969006090092817746
+    },
+    "sell_100": {
+      "cost_bp_e4": 399301,
+      "cost_noFee_bp_e4": 99900,
+      "fill_fraction_bp": 10000,
+      "gas_net": 65347,
+      "price_e18": 9960069810399032164
+    },
+    "sell_1000": {
+      "cost_bp_e4": 1284196,
+      "cost_noFee_bp_e4": 990099,
+      "fill_fraction_bp": 10000,
+      "gas_net": 65347,
+      "price_e18": 9871580343970612988
+    },
+    "sell_10000": {
+      "cost_bp_e4": 9338910,
+      "cost_noFee_bp_e4": 9090909,
+      "fill_fraction_bp": 10000,
+      "gas_net": 65359,
+      "price_e18": 9066108938801491315
+    },
+    "sell_20000": {
+      "cost_bp_e4": 16875104,
+      "cost_noFee_bp_e4": 16666666,
+      "fill_fraction_bp": 10000,
+      "gas_net": 65359,
+      "price_e18": 8312489578122394530
+    },
+    "sell_50000": {
+      "cost_bp_e4": 33466800,
+      "cost_noFee_bp_e4": 33333333,
+      "fill_fraction_bp": 10000,
+      "gas_net": 65359,
+      "price_e18": 6653319986653319986
+    }
+  },
+  "clob_equalCapital_N1000": {
+    "buy_1": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98850,
+      "price_e18": 10001000000000000000
+    },
+    "buy_10": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98850,
+      "price_e18": 10001000000000000000
+    },
+    "buy_100": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98862,
+      "price_e18": 10001000000000000000
+    },
+    "buy_1000": {
+      "cost_bp_e4": 53845,
+      "cost_noFee_bp_e4": 53845,
+      "fill_fraction_bp": 10000,
+      "gas_net": 399368,
+      "price_e18": 10005384530000000000
+    },
+    "buy_10000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 3282,
+      "gas_net": 1181789,
+      "price_e18": 10016500000000000000
+    },
+    "buy_20000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 1641,
+      "gas_net": 1181789,
+      "price_e18": 10016500000000000000
+    },
+    "buy_50000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 656,
+      "gas_net": 1181799,
+      "price_e18": 10016500000000000000
+    },
+    "sell_1": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98609,
+      "price_e18": 9999000000000000000
+    },
+    "sell_10": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98609,
+      "price_e18": 9999000000000000000
+    },
+    "sell_100": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98621,
+      "price_e18": 9999000000000000000
+    },
+    "sell_1000": {
+      "cost_bp_e4": 53845,
+      "cost_noFee_bp_e4": 53845,
+      "fill_fraction_bp": 10000,
+      "gas_net": 397404,
+      "price_e18": 9994615470000000000
+    },
+    "sell_10000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 3282,
+      "gas_net": 1181728,
+      "price_e18": 9983500000000000000
+    },
+    "sell_20000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 1641,
+      "gas_net": 1181728,
+      "price_e18": 9983500000000000000
+    },
+    "sell_50000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 656,
+      "gas_net": 1181738,
+      "price_e18": 9983500000000000000
+    }
+  },
+  "clob_equalCapital_N200": {
+    "buy_1": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98850,
+      "price_e18": 10001000000000000000
+    },
+    "buy_10": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98850,
+      "price_e18": 10001000000000000000
+    },
+    "buy_100": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98862,
+      "price_e18": 10001000000000000000
+    },
+    "buy_1000": {
+      "cost_bp_e4": 14974,
+      "cost_noFee_bp_e4": 14974,
+      "fill_fraction_bp": 10000,
+      "gas_net": 131434,
+      "price_e18": 10001497475000000000
+    },
+    "buy_10000": {
+      "cost_bp_e4": 104520,
+      "cost_noFee_bp_e4": 104520,
+      "fill_fraction_bp": 10000,
+      "gas_net": 752744,
+      "price_e18": 10010452025000000000
+    },
+    "buy_20000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 8040,
+      "gas_net": 1181789,
+      "price_e18": 10016500000000000000
+    },
+    "buy_50000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 3216,
+      "gas_net": 1181799,
+      "price_e18": 10016500000000000000
+    },
+    "sell_1": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98609,
+      "price_e18": 9999000000000000000
+    },
+    "sell_10": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98609,
+      "price_e18": 9999000000000000000
+    },
+    "sell_100": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98621,
+      "price_e18": 9999000000000000000
+    },
+    "sell_1000": {
+      "cost_bp_e4": 14974,
+      "cost_noFee_bp_e4": 14974,
+      "fill_fraction_bp": 10000,
+      "gas_net": 130947,
+      "price_e18": 9998502525000000000
+    },
+    "sell_10000": {
+      "cost_bp_e4": 104520,
+      "cost_noFee_bp_e4": 104520,
+      "fill_fraction_bp": 10000,
+      "gas_net": 755069,
+      "price_e18": 9989547975000000000
+    },
+    "sell_20000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 8040,
+      "gas_net": 1181728,
+      "price_e18": 9983500000000000000
+    },
+    "sell_50000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 3216,
+      "gas_net": 1181738,
+      "price_e18": 9983500000000000000
+    }
+  },
+  "clob_equalCapital_N50": {
+    "buy_1": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98850,
+      "price_e18": 10001000000000000000
+    },
+    "buy_10": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98850,
+      "price_e18": 10001000000000000000
+    },
+    "buy_100": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98862,
+      "price_e18": 10001000000000000000
+    },
+    "buy_1000": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98862,
+      "price_e18": 10001000000000000000
+    },
+    "buy_10000": {
+      "cost_bp_e4": 29974,
+      "cost_noFee_bp_e4": 29974,
+      "fill_fraction_bp": 10000,
+      "gas_net": 222680,
+      "price_e18": 10002997447000000000
+    },
+    "buy_20000": {
+      "cost_bp_e4": 54942,
+      "cost_noFee_bp_e4": 54942,
+      "fill_fraction_bp": 10000,
+      "gas_net": 399368,
+      "price_e18": 10005494255750000000
+    },
+    "buy_50000": {
+      "cost_bp_e4": 129846,
+      "cost_noFee_bp_e4": 129846,
+      "fill_fraction_bp": 10000,
+      "gas_net": 929442,
+      "price_e18": 10012984682000000000
+    },
+    "sell_1": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98609,
+      "price_e18": 9999000000000000000
+    },
+    "sell_10": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98609,
+      "price_e18": 9999000000000000000
+    },
+    "sell_100": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98621,
+      "price_e18": 9999000000000000000
+    },
+    "sell_1000": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98621,
+      "price_e18": 9999000000000000000
+    },
+    "sell_10000": {
+      "cost_bp_e4": 29974,
+      "cost_noFee_bp_e4": 29974,
+      "fill_fraction_bp": 10000,
+      "gas_net": 221700,
+      "price_e18": 9997002553000000000
+    },
+    "sell_20000": {
+      "cost_bp_e4": 54942,
+      "cost_noFee_bp_e4": 54942,
+      "fill_fraction_bp": 10000,
+      "gas_net": 397404,
+      "price_e18": 9994505744250000000
+    },
+    "sell_50000": {
+      "cost_bp_e4": 129846,
+      "cost_noFee_bp_e4": 129846,
+      "fill_fraction_bp": 10000,
+      "gas_net": 930783,
+      "price_e18": 9987015318000000000
+    }
+  },
+  "clob_equalDepth2pct_N200": {
+    "buy_1": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98850,
+      "price_e18": 10001000000000000000
+    },
+    "buy_10": {
+      "cost_bp_e4": 15222,
+      "cost_noFee_bp_e4": 15222,
+      "fill_fraction_bp": 10000,
+      "gas_net": 161194,
+      "price_e18": 10001522200000000000
+    },
+    "buy_100": {
+      "cost_bp_e4": 106554,
+      "cost_noFee_bp_e4": 106554,
+      "fill_fraction_bp": 10000,
+      "gas_net": 788082,
+      "price_e18": 10010655400000000000
+    },
+    "buy_1000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 1576,
+      "gas_net": 1181789,
+      "price_e18": 10016500000000000000
+    },
+    "buy_10000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 157,
+      "gas_net": 1181789,
+      "price_e18": 10016500000000000000
+    },
+    "buy_20000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 78,
+      "gas_net": 1181789,
+      "price_e18": 10016500000000000000
+    },
+    "buy_50000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 31,
+      "gas_net": 1181799,
+      "price_e18": 10016500000000000000
+    },
+    "sell_1": {
+      "cost_bp_e4": 10000,
+      "cost_noFee_bp_e4": 10000,
+      "fill_fraction_bp": 10000,
+      "gas_net": 98609,
+      "price_e18": 9999000000000000000
+    },
+    "sell_10": {
+      "cost_bp_e4": 14924,
+      "cost_noFee_bp_e4": 14924,
+      "fill_fraction_bp": 10000,
+      "gas_net": 130935,
+      "price_e18": 9998507600000000000
+    },
+    "sell_100": {
+      "cost_bp_e4": 103556,
+      "cost_noFee_bp_e4": 103556,
+      "fill_fraction_bp": 10000,
+      "gas_net": 755069,
+      "price_e18": 9989644400000000000
+    },
+    "sell_1000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 1624,
+      "gas_net": 1181728,
+      "price_e18": 9983500000000000000
+    },
+    "sell_10000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 162,
+      "gas_net": 1181728,
+      "price_e18": 9983500000000000000
+    },
+    "sell_20000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 81,
+      "gas_net": 1181728,
+      "price_e18": 9983500000000000000
+    },
+    "sell_50000": {
+      "cost_bp_e4": 165000,
+      "cost_noFee_bp_e4": 165000,
+      "fill_fraction_bp": 32,
+      "gas_net": 1181738,
+      "price_e18": 9983500000000000000
+    }
+  }
+}

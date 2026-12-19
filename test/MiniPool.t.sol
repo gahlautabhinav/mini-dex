@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {Test, Vm, console2} from "forge-std/Test.sol";
+import {Test} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
@@ -10,6 +10,7 @@ import {MiniPool} from "../src/MiniPool.sol";
 import {MockERC20} from "./mocks/MockERC20.sol";
 import {FeeOnTransferERC20} from "./mocks/FeeOnTransferERC20.sol";
 import {ReentrantERC20} from "./mocks/ReentrantERC20.sol";
+import {RebasingERC20} from "./mocks/RebasingERC20.sol";
 
 contract MiniPoolTest is Test {
     uint256 constant R0 = 100_000e18; // BASE
@@ -321,18 +322,94 @@ contract MiniPoolTest is Test {
         pool.swapExactIn(true, type(uint112).max, 0, bob, FAR);
     }
 
-    function test_swap_reentrancy_blocked() public {
+    /// Every state-changing function, re-entered from every other one through a hook token.
+    function test_reentrancy_blocked_allPairs() public {
         ReentrantERC20 hook = new ReentrantERC20();
         MiniPool p = new MiniPool(IERC20(address(hook)), IERC20(address(t1)));
         _fund(alice, hook, t1, address(p));
-        _fund(bob, hook, t1, address(p));
+        vm.startPrank(alice);
+        p.addLiquidity(R0, R1, 0, 0, alice, FAR);
+        bytes[3] memory fns = [
+            abi.encodeCall(MiniPool.addLiquidity, (1e18, 10e18, 0, 0, alice, FAR)),
+            abi.encodeCall(MiniPool.removeLiquidity, (1e18, 0, 0, alice, FAR)),
+            abi.encodeCall(MiniPool.swapExactIn, (true, 1e18, 0, alice, FAR))
+        ];
+        for (uint256 outer; outer < 3; ++outer) {
+            for (uint256 inner; inner < 3; ++inner) {
+                hook.arm(address(p), fns[inner]);
+                (bool ok, bytes memory ret) = address(p).call(fns[outer]);
+                assertFalse(ok, "re-entry went through");
+                assertEq(bytes4(ret), ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
+            }
+        }
+        hook.arm(address(0), ""); // control: the same calls succeed without the hook
+        for (uint256 i; i < 3; ++i) {
+            (bool ok,) = address(p).call(fns[i]);
+            assertTrue(ok, "control call failed");
+        }
+        vm.stopPrank();
+    }
+
+    /// Views are not guarded: during addLiquidity a hook token lets others read reserves that
+    /// already include a deposit whose second token has not arrived.
+    function test_readOnlyReentrancy_viewsRunAhead() public {
+        ReentrantERC20 hook = new ReentrantERC20();
+        MiniPool p = new MiniPool(IERC20(address(hook)), IERC20(address(t1)));
+        _fund(alice, hook, t1, address(p));
+        ReserveProbe probe = new ReserveProbe(p, t1);
+        hook.arm(address(probe), abi.encodeCall(ReserveProbe.look, ()));
         vm.prank(alice);
         p.addLiquidity(R0, R1, 0, 0, alice, FAR);
+        assertEq(probe.seenReserve1(), R1);
+        assertEq(probe.seenBalance1(), 0);
+    }
 
-        hook.arm(address(p), abi.encodeCall(MiniPool.swapExactIn, (true, 1e18, 0, bob, FAR)));
+    /// Sandwich: without a minimum the victim pays the attacker; with one the victim's swap reverts.
+    function test_sandwich_minOutProtects() public {
+        _seed();
+        address victim = makeAddr("victim");
+        _fund(victim, t0, t1, address(pool));
+        (uint112 r0, uint112 r1) = pool.getReserves();
+        uint256 fair = pool.getAmountOut(1_000e18, r0, r1);
+        uint256 before = t0.balanceOf(bob);
+
         vm.prank(bob);
-        vm.expectRevert(ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
-        p.swapExactIn(true, 1000e18, 0, bob, FAR);
+        uint256 front = pool.swapExactIn(true, 10_000e18, 0, bob, FAR);
+        vm.prank(victim);
+        vm.expectRevert(MiniPool.InsufficientOutput.selector);
+        pool.swapExactIn(true, 1_000e18, fair * 995 / 1000, victim, FAR); // 0.5% tolerance
+        vm.prank(victim);
+        uint256 got = pool.swapExactIn(true, 1_000e18, 0, victim, FAR);
+        vm.prank(bob);
+        pool.swapExactIn(false, front, 0, bob, FAR);
+
+        assertLt(got, fair * 85 / 100); // the unprotected victim loses more than 15%
+        assertGt(t0.balanceOf(bob), before); // and the attacker profits after paying fees twice
+    }
+
+    /// A pool skewed until one reserve is 1 wei: no holder can withdraw until someone trades it back.
+    function test_skewedPool_exitBlocked() public {
+        address attacker = makeAddr("attacker");
+        _skewTinyPool(attacker);
+        vm.startPrank(attacker);
+        vm.expectRevert(MiniPool.InsufficientOutput.selector);
+        pool.removeLiquidity(1, 0, 0, attacker, FAR);
+        pool.swapExactIn(false, 1e6, 0, attacker, FAR); // rebalance
+        pool.removeLiquidity(1, 0, 0, attacker, FAR);
+        vm.stopPrank();
+    }
+
+    /// Unsupported: after a negative rebase the pool records more than it holds and a full exit fails.
+    function test_rebase_breaks() public {
+        RebasingERC20 reb = new RebasingERC20();
+        MiniPool p = new MiniPool(IERC20(address(reb)), IERC20(address(t1)));
+        _fund(alice, reb, t1, address(p));
+        vm.startPrank(alice);
+        (,, uint256 shares) = p.addLiquidity(R0, R1, 0, 0, alice, FAR);
+        reb.slash(address(p), 1_000); // -10%
+        vm.expectPartialRevert(IERC20Errors.ERC20InsufficientBalance.selector);
+        p.removeLiquidity(shares, 0, 0, alice, FAR);
+        vm.stopPrank();
     }
 
     /// Fee-on-transfer tokens are unsupported: the pool records more than it receives, the gap
@@ -428,20 +505,29 @@ contract MiniPoolTest is Test {
         assertEq(pool.balanceOf(alice), held - shares);
     }
 
-    // ---------------------------------------------------------------- ad-hoc gas (scripted bench is Task 11)
+    /// A later deposit too small to earn one share is refused instead of being donated to the pool.
+    function test_secondDeposit_zeroShares_reverts() public {
+        vm.startPrank(alice);
+        pool.addLiquidity(1e24, 1e6, 0, 0, alice, FAR); // supply 1e15, far below reserve0
+        vm.expectRevert(MiniPool.InsufficientLiquidityMinted.selector);
+        pool.addLiquidity(1, 1, 0, 0, alice, FAR); // 1 wei of token0 is worth 1e-9 shares
+        vm.stopPrank();
+    }
+}
 
-    /// AMM case: allowance max, recipient already holds the output token, pool non-zero.
-    function test_gas_swapExactIn_adhoc() public {
-        _seed();
-        vm.prank(bob);
-        pool.swapExactIn(true, 1000e18, 0, bob, block.timestamp + 1); // realistic deadline calldata
-        Vm.Gas memory g = vm.lastFrameGas();
-        assertEq(g.gasStateUsed, 0); // no EIP-8037 state gas on prague
-        uint256 gross = g.gasTotalUsed;
-        uint256 refund = g.gasRefunded > 0 ? uint256(uint64(g.gasRefunded)) : 0;
-        uint256 net = gross - Math.min(refund, gross / 5);
-        console2.log("swapExactIn gross", gross);
-        console2.log("swapExactIn net (receipt-equivalent)", net);
-        assertLe(net, 80_000); // T2
+/// Reads the pool in the middle of someone else's call.
+contract ReserveProbe {
+    MiniPool immutable pool;
+    MockERC20 immutable token1;
+    uint256 public seenReserve1;
+    uint256 public seenBalance1;
+
+    constructor(MiniPool pool_, MockERC20 token1_) {
+        (pool, token1) = (pool_, token1_);
+    }
+
+    function look() external {
+        (, uint112 r1) = pool.getReserves();
+        (seenReserve1, seenBalance1) = (r1, token1.balanceOf(address(pool)));
     }
 }
