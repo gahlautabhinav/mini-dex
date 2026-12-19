@@ -162,14 +162,15 @@ def p1():
     amm, c20, c50 = slip["amm"], MAIN["buy_20000"], MAIN["buy_50000"]
     narrow = slip["clob_equalCapital_N50"]["buy_50000"]
     assert full(narrow) and all(full(r) for r in amm.values())
-    word = {True: "**Hit.**", False: "**MISS.**"}
+    # A miss would need this text, the headline and the README's summary rewritten by hand.
+    assert slip["P1a_hit"] and slip["P1b_hit"], "P1 missed: rewrite the prose about it"
     fee = lambda q: (bp(amm[f"buy_{q}"], "cost_noFee_bp_e4"), bp(MAIN[f"buy_{q}"]))  # noqa: E731
     assert fee(1)[0] < fee(1)[1] and fee(10)[0] == fee(10)[1]  # both rounded to 0.1 bp, as shown
     return "\n".join((
-        f"- **(a)** {word[slip['P1a_hit']]} At every tested size the book fills in one call, its all-in average price is closer to "
+        f"- **(a)** **Hit.** At every tested size the book fills in one call, its all-in average price is closer to "
         f"mid than the AMM's. Buying 1,000 BASE costs {bp(MAIN['buy_1000'])} bp on the book and {bp(amm['buy_1000'])} bp on the AMM. Before its "
         f"fee, the AMM is better at 1 BASE ({fee(1)[0]} bp against {fee(1)[1]}) and level at 10 ({fee(10)[0]} against {fee(10)[1]}).",
-        f"- **(b)** {word[slip['P1b_hit']]} One call to the book fills only {pct(c20)} of a 20,000 BASE order and {pct(c50)} "
+        f"- **(b)** **Hit.** One call to the book fills only {pct(c20)} of a 20,000 BASE order and {pct(c50)} "
         f"of a 50,000 BASE order. The AMM fills both in full.",
         "",
         f"In (b), the cap of 32 fills per call stops the order, not a lack of liquidity. Each side of the book holds about "
@@ -217,10 +218,15 @@ def slither_table():
 # ---------------------------------------------------------------- self-audit blocks
 
 
-def counts():
+def findings():
     text = (ROOT / "docs/security-review.md").read_text(encoding="utf-8")
     found = Counter(re.findall(r"^\| [MLI]-\d+ \| (\w+) \|.*?\| (Open|Fixed)", text, re.M))
     assert sum(found.values()) == len(re.findall(r"^\| [A-Z]-\d+ \|", text, re.M))
+    return found
+
+
+def counts():
+    found = findings()
     return table(("Severity", "Open by design", "Fixed"),
                  [(lv, found[(lv, "Open")], found[(lv, "Fixed")]) for lv in ("Critical", "High", "Medium", "Low", "Info")])
 
@@ -274,12 +280,19 @@ MANY, BATCHED = wall["distinct_addresses_32"], wall["distinct_addresses_32_batch
 REPLICA_MISS = f"{curve['buy_50000']['deviation_milliticks'] / 1000:.2f} ticks"
 
 
+FOUND = findings()
+assert not any(FOUND[(lv, st)] for lv in ("Critical", "High") for st in ("Open", "Fixed")), "the README says there are none"
+MEDIUM = ("no", "one", "two", "three", "four", "five", "six", "seven")[FOUND[("Medium", "Open")]]
+
+
 def millions(x):
     return f"{x / 1e6:.2f}M"
 
 
 QUOTED = {
     "README.md": [
+        f"deployed on any network. {MEDIUM.capitalize()} Medium findings are open by design",
+        f"no Critical or High issues. {MEDIUM.capitalize()} Medium findings are open by design",
         f"The measurement is {ratio('distinct_addresses_32'):.2f}×, and {ratio('distinct_addresses_32_batched'):.2f}× if",
         f"{sum(m.endswith('killed') for m in mutants)} of {len(mutants)} bugs planted",
         f"adds {sum(r['check'] == 'unchecked-transfer' for r in slither_plain)} High `unchecked-transfer` findings",
@@ -289,6 +302,7 @@ QUOTED = {
         f"An AMM swap costs about {gas['swapExactIn']['net'] / 1e3:.0f} thousand",
     ],
     "docs/security-review.md": [
+        f"None of the {MEDIUM} Medium findings is fixed",
         f"the measurement is {ratio('distinct_addresses_32'):.2f}×",
         f"({millions(MANY['taker_extra_gas_net'])} against 1.09M)",
         f"({millions(MANY['attacker_gas_net'])} against 4.07M)",

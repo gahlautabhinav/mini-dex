@@ -11,12 +11,12 @@ This is a **self-audit** by the project itself, with AI assistance. No independe
 | --- | --- | --- |
 | Critical | 0 | 0 |
 | High | 0 | 0 |
-| Medium | 4 | 0 |
-| Low | 2 | 1 |
+| Medium | 5 | 0 |
+| Low | 1 | 1 |
 | Info | 9 | 0 |
 <!-- /gen:counts -->
 
-"Open by design" means the behaviour is known, has a test that demonstrates it, and is left as it is for the reason given. None of the four Medium findings is fixed in the contracts. M-1 and M-3 need callers to set tight limits, and M-4 needs takers to accept partial fills. M-2 has no user-side protection.
+"Open by design" means the behaviour is known, has a test that demonstrates it, and is left as it is for the reason given. None of the five Medium findings is fixed in the contracts. M-1 and M-3 need callers to set tight limits, M-4 needs takers to accept partial fills, and M-5 needs someone to take the blocking order. M-2 has no user-side protection.
 
 **Ratings.** High: funds can be taken from a user who uses the contract as intended. Medium: funds are lost if a caller leaves an offered protection off, or an attacker can break a property users rely on for less gas than it costs the victims, counting every victim of the same attack. Low: griefing that costs the attacker more than the harm it does, or a minor defect. Info: design limits and unsupported use.
 
@@ -36,9 +36,9 @@ This is a **self-audit** by the project itself, with AI assistance. No independe
 | M-2 | Medium | A 1-lot take can knock out a small resting order | Open: pre-registered rule | `test_knockout_oneLotRemovesMinimumOrder`, `testFuzz_knockout_anySize` |
 | M-3 | Medium | Trades with loose limits can be front-run | Open: callers set tight limits | `test_sandwich_minOutProtects`, `test_frontRun_makerRequotesUpToWorstTick`, `test_frontRun_sellMinOutProtects` |
 | M-4 | Medium | Dust wall blocks or delays large takers | Open: takers accept partial fills | `test_dustWall` |
+| M-5 | Medium | An order at an extreme tick blocks the other side | Open: pays whoever clears it | `test_extremeTick_blocksOtherSideUntilTaken` |
 | L-1 | Low | Limit orders can be front-run | Open: public mempool | `test_frontRun_postOnlyOrderReverts` |
 | L-2 | Low | Auto-cancelled remainders emitted no event | Fixed in `c1d5832` | `test_market_walksLevels_and_autoCancelsDust`, `test_market_sell_autoCancelsBidRemainder` |
-| L-3 | Low | An order at an extreme tick blocks the other side | Open: pays whoever clears it | `test_extremeTick_blocksOtherSideUntilTaken` |
 | I-1 | Info | Fee-on-transfer and rebasing tokens are unsupported | Open | `test_feeOnTransfer_breaks`, `test_rebase_breaks`, `test_unsupported_feeOnTransfer_underfunds`, `test_unsupported_rebase_lastMakerUnpaid` |
 | I-2 | Info | Views can run ahead of balances with hook tokens | Open: unsupported | `test_readOnlyReentrancy_viewsRunAhead` |
 | I-3 | Info | LPs cannot exit while one side rounds to zero | Open | `test_skewedPool_exitBlocked` |
@@ -129,23 +129,25 @@ Deploying, funding and approving the addresses is not counted, and raises the at
 
 **Protection:** use `worstTick` to limit the price, leave `minOut` low enough to accept a partial fill, check `filledLots`, and send another call for the rest. Each wall then costs the attacker at least twice what it costs the taker. It is not High because no funds are lost, the wall is real liquidity sold at the attacker's own price, and gas per call stays bounded.
 
+### M-5: An order at an extreme tick blocks the other side
+
+An ask at tick 1 blocks all bids, and a bid at tick 65,535 blocks all asks, because of the post-only rule. Such an order can only be placed while the other side is empty. Every later placement on the blocked side reverts until someone takes the order.
+
+**Why Medium.** The attacker pays for one placement, and every blocked maker pays for a reverted call, so enough blocked makers together lose more gas than the attacker spent. It is not High because no funds are lost.
+
+**Protection:** take the order. Anyone can, the blocked makers included, at a price far in their favour: the test buys 0.1 BASE, worth about 1 QUOTE, for 0.0001 QUOTE. The attacker loses that amount each time.
+
 ### L-1: Limit orders can be front-run
 
 Pending orders are public. Someone who sees one can:
 - rest an order one tick (0.001 QUOTE) better and take priority over it;
 - rest the opposite side at its price, so that the post-only check rejects it. The attacker's order is then really on offer at that price, so this costs escrow and a placement.
 
-The book does not mitigate either. The maker loses priority or the gas of a reverted call, never escrow. One such order can reject several makers, but it does not stop them from trading: each can fill it at the price they asked for. That is why this is not Medium. Commit-reveal placement or batch auctions would help and are out of scope. Front-running of takers is M-3.
+The book does not mitigate either. The maker loses priority or the gas of a reverted call, never escrow. One such order can reject several makers, but it breaks no property they rely on, which is why this is not Medium: the book does not promise that a price stays free until an order arrives, prices further from the market stay open, and any maker can clear the blocking order, up to its size, at the price they asked for. Commit-reveal placement or batch auctions would help and are out of scope. Front-running of takers is M-3.
 
 ### L-2: Auto-cancelled remainders emitted no event (fixed)
 
 A partial fill that cancelled the remainder emitted only `Filled`. An indexer would have shown the rest of the order as still open. `RemainderCancelled` is now emitted. Found in the P2 review.
-
-### L-3: An order at an extreme tick blocks the other side
-
-An ask at tick 1 blocks all bids, and a bid at tick 65,535 blocks all asks, because of the post-only rule. Such an order can only be placed while the other side is empty. One such order can make any number of later placements revert until someone takes it.
-
-It is not Medium, although several blocked makers together can waste more gas than the attacker spent. Anyone can clear the block and is paid for it, the blocked makers included: the test buys 0.1 BASE, worth about 1 QUOTE, for 0.0001 QUOTE. The attacker loses that amount each time.
 
 ### Info findings
 

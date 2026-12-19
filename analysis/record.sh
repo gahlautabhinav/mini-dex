@@ -2,7 +2,8 @@
 # Regenerates every file in results/ (about 15 minutes). Run inside Linux or WSL.
 # Needs forge and slither on PATH.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+CDPATH='' cd -- "$(dirname -- "$0")/.."
+[ -f src/MiniBook.sol ] && [ -f foundry.toml ] || { echo "not the project root: $PWD" >&2; exit 1; }
 export LC_ALL=C
 # Windows line endings shift the line numbers that Slither reports.
 if grep -rl $'\r' src test; then echo "the files above have CRLF line endings: convert them to LF" >&2; exit 1; fi
@@ -24,16 +25,20 @@ logged() { # output file, command...: run quietly, but show everything if the co
     "$@" >"$out" 2>&1 || { cat "$out" >&2; return 1; }
 }
 
-# Gas (T1-T7), slippage (P1), generated flow, dust wall, curve replica.
-MINIDEX_RECORD=1 forge test --match-path 'test/bench/*'
+# Gas (T1-T7), slippage (P1), generated flow, dust wall, curve replica. The gas bench writes its file before
+# it checks the targets, so a miss is recorded, shown as a miss, and still fails this script at the end.
+# Anything else that fails below is a bug, not a result, and stops the script.
+bench=0
+MINIDEX_RECORD=1 forge test --match-path 'test/bench/*' || bench=$?
 
 # T9. Unit and fuzz tests.
 logged "$tmp/fuzz.txt" forge test --no-match-path 'test/{bench,invariant}/*'
 /usr/bin/python3 - "$tmp/fuzz.txt" <<'PY'
-import json, re, sys
+import json, pathlib, re, sys
 out = open(sys.argv[1]).read()
+defined = sum(len(re.findall(r"^\s*function testFuzz", p.read_text(), re.M)) for p in pathlib.Path("test").glob("*.sol"))
 tests = re.findall(r"^\[(\w+)[^\]]*\] (testFuzz\w+)\(.*?\(runs: (\d+)", out, re.M)
-assert tests, "no fuzz tests in forge's output"
+assert len(tests) == defined > 0, f"{defined} fuzz tests defined, {len(tests)} in forge's output"
 json.dump({
     "tests": len(tests),
     "failures": sum(status != "PASS" for status, _, _ in tests),
@@ -126,3 +131,5 @@ PY
 
 # Seven planted bugs; writes results/mutants.txt.
 bash analysis/mutants.sh
+
+exit "$bench"

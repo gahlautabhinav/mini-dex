@@ -4,7 +4,7 @@ The same token pair traded two ways, written from scratch in Solidity: a constan
 
 Targets, benchmark design and security properties were [fixed before any contract code](docs/preregistration.md) (git tag `preregistration`). Misses are reported as misses.
 
-> **Not for real use.** The code has a [self-audit](docs/security-review.md) by its author and no independent audit. It is not deployed on any network. Four Medium findings are open by design.
+> **Not for real use.** The code has a [self-audit](docs/security-review.md) by its author and no independent audit. It is not deployed on any network. Five Medium findings are open by design.
 
 ## Results at a glance
 
@@ -159,7 +159,7 @@ Uniswap v2 and v3 are references for the ideas. No code was copied from them.
 
 ## Security
 
-The [self-audit](docs/security-review.md) found no Critical or High issues. Four Medium findings are open by design:
+The [self-audit](docs/security-review.md) found no Critical or High issues. Five Medium findings are open by design:
 
 | | Finding | What protects you |
 |---|---|---|
@@ -167,8 +167,9 @@ The [self-audit](docs/security-review.md) found no Critical or High issues. Four
 | M-2 | A tiny trade can knock a small resting order out of the book, for less gas than the maker wasted | Nothing, except resting larger orders |
 | M-3 | Trades with loose limits can be front-run | Set a tight price limit |
 | M-4 | 32 dust orders can block or delay a large taker | Accept partial fills and send another call |
+| M-5 | One order at an extreme price can block every limit order on the other side, if placed while that side of the book is empty | Anyone can clear it, at a price far in their favour |
 
-**Invariant tests.** Random sequences of calls check 11 properties: for example, that k never falls across swaps, that the book holds exactly what it owes, and that it is never crossed. Any revert fails the suite. So does an action that does nothing on more than half of its calls.
+**Invariant tests.** Random sequences of calls check 11 properties: for example, that k never falls across swaps, that the book holds exactly what it owes, and that it is never crossed. Any revert fails the suite. So does an action that does nothing on more than half of its calls. Forge can carry call counts over from earlier runs, so the recording script also checks that limit on each run alone.
 
 <!-- gen:invariants -->
 | Suite | Action | Calls | Skipped | Skipped, worst run |
@@ -210,13 +211,15 @@ Gas depends on the compiler and the EVM version, so both are pinned:
 | OpenZeppelin, forge-std | v5.7.0, v1.18.0 |
 
 ```bash
-git clone --recurse-submodules <this repo>
+git clone --recurse-submodules https://github.com/gahlautabhinav/mini-dex.git
 cd mini-dex
 forge test                          # about 5 minutes
 bash analysis/record.sh             # rewrites results/ (needs slither 0.11.6)
-pip install -r analysis/requirements.txt
-python analysis/make_tables.py      # rewrites the tables and figures here
+python3 -m venv .venv && .venv/bin/pip install -r analysis/requirements.txt
+.venv/bin/python analysis/make_tables.py   # rewrites the tables and figures here
 ```
+
+Use the virtual environment: the figures only match with the pinned matplotlib version.
 
 Result tables and figures are generated from [`results/`](results). CI records the results again for every pull request and every push to `main`, and fails if a number changes or a table is out of date.
 
