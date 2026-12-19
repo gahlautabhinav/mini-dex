@@ -7,6 +7,11 @@ import {BenchBase} from "./BenchBase.sol";
 
 /// Pre-registered generated order flow: seed 42, 2,000 operations on the equal-capital N = 200 book.
 /// Writes the net gas of every operation, by the type actually emitted, to results/flow.json.
+///
+/// Read the percentiles with care. Market orders are small (at most 1,200 lots) next to the
+/// 502,525 lots at each best tick, so every one is a single partial fill, mostly into a credit slot
+/// that is already warm. The best ticks never move, so no placement ever crosses. The flow shows
+/// the cost of routine operations, not of walking the book: T3-T5 cover that.
 contract FlowBench is BenchBase {
     uint256 constant SEED = 42;
     uint256 constant OPS = 2_000;

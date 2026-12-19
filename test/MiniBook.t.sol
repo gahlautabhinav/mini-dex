@@ -423,7 +423,21 @@ contract MiniBookTest is Test {
         book.placeLimit(false, 10_000, 5_000, FAR);
     }
 
+    /// A maker who sees a pending take can cancel and re-quote up to the taker's limit. The taker
+    /// never pays more than `worstTick`, which is the only protection.
+    function test_frontRun_makerRequotesUpToWorstTick() public {
+        _place(alice, false, 10_001, 500);
+        vm.startPrank(alice); // seen bob's pending buy with worstTick 10,050
+        book.cancel(1);
+        book.placeLimit(false, 10_050, 500, FAR);
+        vm.stopPrank();
+        uint256 q0 = quote.balanceOf(bob);
+        _buy(500, 10_050);
+        assertEq(q0 - quote.balanceOf(bob), _q(500, 10_050)); // 49 ticks worse than quoted
+    }
+
     /// A minimum ask at tick 1 blocks every bid until someone takes it, which costs almost nothing.
+    /// It can only be placed while no bid is resting.
     function test_extremeTick_blocksOtherSideUntilTaken() public {
         _place(alice, false, 1, 100);
         vm.prank(carol);
@@ -444,7 +458,7 @@ contract MiniBookTest is Test {
         assertEq(filled, 100);
     }
 
-    /// After 2^32 - 1 orders no new order can be placed; everything else keeps working.
+    /// After 2^32 - 2 orders (ids start at 1) no new order can be placed; everything else keeps working.
     function test_orderIdExhaustion_onlyStopsPlacing() public {
         _place(alice, false, 10_001, 100);
         _place(alice, false, 10_002, 100);

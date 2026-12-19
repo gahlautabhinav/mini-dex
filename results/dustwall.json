@@ -2,11 +2,25 @@
   "distinct_addresses_32": {
     "attacker_gas_net": 3550720,
     "ratio_x100": 334,
+    "reverted_take_gas_net": 1293373,
+    "taker_extra_gas_net": 1061732
+  },
+  "distinct_addresses_32_batched": {
+    "attacker_gas_net": 2217420,
+    "ratio_x100": 208,
+    "reverted_take_gas_net": 1293373,
     "taker_extra_gas_net": 1061732
   },
   "one_address": {
     "attacker_gas_net": 3550720,
     "ratio_x100": 684,
+    "reverted_take_gas_net": 614473,
+    "taker_extra_gas_net": 518612
+  },
+  "one_address_batched": {
+    "attacker_gas_net": 1929120,
+    "ratio_x100": 371,
+    "reverted_take_gas_net": 614473,
     "taker_extra_gas_net": 518612
   }
 }

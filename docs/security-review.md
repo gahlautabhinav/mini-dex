@@ -10,11 +10,11 @@ This is a **self-audit** by the project itself, with AI assistance. No independe
 |---|---|---|
 | Critical | 0 | 0 |
 | High | 0 | 0 |
-| Medium | 3 | 0 |
-| Low | 2 | 1 |
+| Medium | 4 | 0 |
+| Low | 1 | 1 |
 | Info | 10 | 0 |
 
-"Open by design" means the behaviour is known, has a test that demonstrates it, and is left as it is for the reason given. None of the three Medium findings is fixed in the contracts. M-1 and M-3 need callers to set minimums. M-2 has no user-side protection.
+"Open by design" means the behaviour is known, has a test that demonstrates it, and is left as it is for the reason given. None of the four Medium findings is fixed in the contracts. M-1 and M-3 need callers to set minimums, and M-4 needs takers to accept partial fills. M-2 has no user-side protection.
 
 **Ratings.** High: funds can be taken from a user who uses the contract as intended. Medium: funds are lost if a caller leaves an offered protection off, or a core property can be broken for less than it costs the victim. Low: griefing that costs the attacker more than the victim, or a minor defect. Info: design limits and unsupported use.
 
@@ -22,7 +22,7 @@ This is a **self-audit** by the project itself, with AI assistance. No independe
 
 - Manual review of every external function, plus a fresh-context AI reviewer after each phase.
 - Unit and fuzz tests (10,000 runs each, seed `0x2a`), and invariant campaigns at 256 runs × 500 depth per contract.
-- **Mutation checks, ad hoc:** seven mutants of the order book were run after its review, and the tests caught all seven. This was not a full mutation campaign. It was done because the first version of the "never crossed" invariant could not fail: its handler never sent a crossing order.
+- **Mutation checks, ad hoc:** seven mutants of the order book are planted by `analysis/mutants.sh`, and the tests catch all seven (`results/mutants.txt`). This was not a full mutation campaign. It exists because the first version of the "never crossed" invariant could not fail: its handler never sent a crossing order.
 - **Slither 0.11.6**, in two passes. See [Slither triage](#slither-triage).
 - Coverage of `src/`: see `results/coverage.txt`.
 
@@ -33,15 +33,15 @@ This is a **self-audit** by the project itself, with AI assistance. No independe
 | M-1 | Medium | First depositor can skew the price of a tiny pool | Open: callers set minimums | `test_skewAttack_noMins_victimLoses`, `test_skewAttack_blockedByMinAmounts` |
 | M-2 | Medium | A 1-lot take can knock out a small resting order | Open: pre-registered rule | `test_knockout_oneLotRemovesMinimumOrder`, `testFuzz_knockout_anySize` |
 | M-3 | Medium | Swaps without a tight minimum can be sandwiched | Open: callers set minimums | `test_sandwich_minOutProtects` |
-| L-1 | Low | Dust wall forces a large taker into more calls | Open: bounded | `test_dustWall` |
-| L-2 | Low | Limit orders can be front-run | Open: public mempool | `test_frontRun_postOnlyOrderReverts` |
-| L-3 | Low | Auto-cancelled remainders emitted no event | Fixed in `c1d5832` | `test_market_walksLevels_and_autoCancelsDust`, `test_market_sell_autoCancelsBidRemainder` |
+| M-4 | Medium | Dust wall blocks or delays large takers | Open: takers accept partial fills | `test_dustWall` |
+| L-1 | Low | Orders can be front-run | Open: public mempool | `test_frontRun_postOnlyOrderReverts`, `test_frontRun_makerRequotesUpToWorstTick` |
+| L-2 | Low | Auto-cancelled remainders emitted no event | Fixed in `c1d5832` | `test_market_walksLevels_and_autoCancelsDust`, `test_market_sell_autoCancelsBidRemainder` |
 | I-1 | Info | Fee-on-transfer and rebasing tokens are unsupported | Open | `test_feeOnTransfer_breaks`, `test_rebase_breaks`, `test_unsupported_feeOnTransfer_underfunds`, `test_unsupported_rebase_lastMakerUnpaid` |
 | I-2 | Info | Views can run ahead of balances with hook tokens | Open: unsupported | `test_readOnlyReentrancy_viewsRunAhead` |
 | I-3 | Info | LPs cannot exit while one side rounds to zero | Open | `test_skewedPool_exitBlocked` |
 | I-4 | Info | An order at an extreme tick blocks the other side | Open: self-clearing | `test_extremeTick_blocksOtherSideUntilTaken` |
 | I-5 | Info | Resting orders do not expire | Open | `test_restingOrder_hasNoExpiry` |
-| I-6 | Info | Order ids run out after 2³² − 1 orders | Open | `test_orderIdExhaustion_onlyStopsPlacing` |
+| I-6 | Info | Order ids run out after 2³² − 2 orders | Open | `test_orderIdExhaustion_onlyStopsPlacing` |
 | I-7 | Info | `addLiquidity` rejects amounts above `uint112` | Open | `test_addLiquidity_overflow_reverts` |
 | I-8 | Info | Deadlines rely on `block.timestamp` | Open | `test_expired_reverts`, `test_place_reverts` |
 | I-9 | Info | Tokens sent directly to a contract are stuck | Open | `test_inflationAttack_donationIgnored` |
@@ -67,10 +67,11 @@ When a partial fill leaves a maker with fewer than 100 lots (0.1 BASE), the book
 |---|---|---|
 | Attacker, first time against this maker | 117,785 | pays 0.010001 QUOTE, receives 0.001 BASE: the maker's own price |
 | Attacker, when the maker already has credit in both tokens | 83,585 | same |
+| Attacker, batching 32 knockouts of 32 makers in one transaction | 65,849 per order | same, per order |
 | Maker: the wasted placement | 127,917 | none lost: 0.099 BASE is credited back |
 | Maker: withdrawing the returned escrow | 40,243 | — |
 
-The maker loses 168,160 gas, so the attacker pays 0.70× of that the first time and 0.50× afterwards. Placing the order again costs the maker another 127,917.
+The maker loses 168,160 gas, so the attacker pays 0.70× of that the first time, 0.50× afterwards, and **0.39× when batching**. Placing the order again costs the maker another 127,917.
 
 **What it breaks.** Price-time priority does not hold for small makers: an order can lose its place without being filled. An attacker can clear small orders from the top of the book and then rest their own order ahead of where those stood.
 
@@ -90,28 +91,40 @@ An attacker who sees a pending swap can trade ahead of it and reverse the trade 
 
 **Protection:** `minAmountOut` and `deadline` on `swapExactIn`; `worstTick`, `minOut` and `deadline` on `marketOrder`. The contracts cannot choose a safe value, and neither computes one for the caller. A swap that reverts still costs the victim gas.
 
-### L-1: Dust wall forces a large taker into more calls
+### M-4: Dust wall blocks or delays large takers
 
-An attacker rests 32 minimum-size orders at a better price than the rest of the book. A market order then stops at the 32-fill cap after 3.2 BASE, and the taker has to send another call.
+An attacker rests 32 minimum-size orders at a better price than the rest of the book. A market order then stops at the 32-fill cap after 3.2 BASE. What happens next depends on the taker's `minOut`:
 
-| Wall built from | Attacker's gas | Taker's extra gas | Ratio |
-|---|---|---|---|
-| 32 addresses (worst case for the taker) | 3,550,720 | 1,061,732 | **3.34×** |
-| 1 address | 3,550,720 | 518,612 | 6.84× |
+- **Partial fills accepted** (`minOut` low): the call succeeds, clears the wall, and the taker sends another call.
+- **`minOut` set for the full size:** the call reverts. **The wall is not consumed**, so it stops the next such taker too, at no further cost to the attacker.
 
-**The pre-registered estimate was about 3.7× for the first case, so it missed: the attack is cheaper relative to its harm than expected.** The taker's cost was close to the estimate (1.06M against 1.09M). The attacker's was lower (3.55M against 4.07M), because the estimate charged all 32 placements at the empty-tick price and only the first one opens a tick. Funding and approving 32 addresses is not counted and would raise the ratio.
+Net gas, taker buying 1,000 BASE (`results/dustwall.json`):
 
-It is Low because the attacker pays more than the harm caused, the wall is real liquidity sold at the attacker's own price, and gas per call stays bounded. Takers must check `filledLots`: a call that hits the cap succeeds with a partial fill, unless `minOut` is set for the full size.
+| Wall built from | Attacker | Taker's extra gas, partial fills | Attacker / taker | Taker's loss per reverted call |
+|---|---|---|---|---|
+| 32 addresses, one transaction each | 3,550,720 | 1,061,732 | **3.34×** | 1,293,373 |
+| 32 addresses, one batched transaction | 2,217,420 | 1,061,732 | **2.09×** | 1,293,373 |
+| 1 address, one transaction each | 3,550,720 | 518,612 | 6.84× | 614,473 |
+| 1 address, one batched transaction | 1,929,120 | 518,612 | 3.71× | 614,473 |
 
-### L-2: Limit orders can be front-run
+Deploying, funding and approving the addresses is not counted, and raises the attacker's cost.
 
-Pending orders are public. Someone who sees one can:
-- rest an order one tick (0.001 QUOTE) better and take priority over it;
-- rest the opposite side at its price, so that the post-only check rejects it. The attacker's order is then really on offer at that price, so this costs escrow and a placement.
+**Two pre-registered expectations missed:**
+- **The ratio.** The estimate was about 3.7× for the first row, and the measurement is 3.34×. The taker's cost was close (1.06M against 1.09M). The attacker's was lower (3.55M against 4.07M), because the estimate charged all 32 placements at the empty-tick price and only the first one opens a tick.
+- **The rating.** The expected rating was Low. It is Medium, because two takers who set `minOut` for the full size together lose more gas (2.59M) than a batched wall costs (2.22M).
 
-The book does not mitigate either. The maker loses priority or the gas of a reverted call, never escrow. Commit-reveal placement or batch auctions would help and are out of scope.
+**Protection:** use `worstTick` to limit the price, leave `minOut` low enough to accept a partial fill, check `filledLots`, and send another call for the rest. Each wall then costs the attacker at least twice what it costs the taker. It is not High because no funds are lost, the wall is real liquidity sold at the attacker's own price, and gas per call stays bounded.
 
-### L-3: Auto-cancelled remainders emitted no event (fixed)
+### L-1: Orders can be front-run
+
+Pending transactions are public. Someone who sees one can:
+- **against a maker:** rest an order one tick (0.001 QUOTE) better and take priority over it;
+- **against a maker:** rest the opposite side at its price, so that the post-only check rejects it. The attacker's order is then really on offer at that price, so this costs escrow and a placement;
+- **against a taker:** cancel a resting order and place it again at the taker's `worstTick`.
+
+The book does not mitigate any of these. A maker loses priority or the gas of a reverted call, never escrow. A taker never pays more than `worstTick`, so a loose `worstTick` is the book's version of M-3. Commit-reveal placement or batch auctions would help and are out of scope.
+
+### L-2: Auto-cancelled remainders emitted no event (fixed)
 
 A partial fill that cancelled the remainder emitted only `Filled`. An indexer would have shown the rest of the order as still open. `RemainderCancelled` is now emitted. Found in the P2 review.
 
@@ -120,9 +133,9 @@ A partial fill that cancelled the remainder emitted only `Filled`. An indexer wo
 - **I-1, unsupported tokens.** Both contracts record the amount requested, not the amount received. With a fee-on-transfer token or a negative rebase they owe more than they hold, and whoever exits last is not paid in full. Nothing in the constructor detects such tokens. Tokens without 18 decimals are rejected.
 - **I-2, views during a call.** State is written before tokens move. During a transfer, a hook token can let another contract read reserves that include a deposit that has not fully arrived. The contracts' own functions are guarded; their views are not. Hook tokens are unsupported, and integrators should not price from `getReserves` inside a callback.
 - **I-3, blocked exit.** `removeLiquidity` reverts if either side rounds to zero, so that nobody burns shares for nothing. In a pool skewed until a reserve is 1 wei, holders have to wait until someone trades it back. Anyone can do that.
-- **I-4, extreme ticks.** An ask at tick 1 blocks all bids, and a bid at tick 65,535 blocks all asks, because of the post-only rule. Taking the order clears it at a price far in the taker's favour. The test buys 0.1 BASE for 0.0001 QUOTE.
+- **I-4, extreme ticks.** An ask at tick 1 blocks all bids, and a bid at tick 65,535 blocks all asks, because of the post-only rule. Such an order can only be placed while the other side is empty. Taking the order clears it at a price far in the taker's favour. The test buys 0.1 BASE for 0.0001 QUOTE.
 - **I-5, no expiry.** A placement's `deadline` covers the placement only. Makers must cancel stale orders themselves.
-- **I-6, order ids.** `nextOrderId` is a `uint32`. Reaching the end takes about 4.3 billion placements. After that, cancelling, taking and withdrawing still work.
+- **I-6, order ids.** `nextOrderId` is a `uint32`. Ids start at 1, so the limit is 2³² − 2 (about 4.3 billion) placements. After that, cancelling, taking and withdrawing still work.
 - **I-7, amount limit.** Callers that pass "max uint" as a desired amount get `Overflow`.
 - **I-8, timestamps.** A block producer can shift the time slightly. Deadlines are measured in minutes, so this does not matter here.
 - **I-9, direct transfers.** There is no `skim` or rescue function. Tokens sent without calling a function are lost.
@@ -132,7 +145,7 @@ A partial fill that cancelled the remainder emitted only `Filled`. An indexer wo
 
 | Topic | Conclusion | Evidence |
 |---|---|---|
-| Reentrancy | Every state-changing function is `nonReentrant` (transient-storage guard) | Every function re-entered from every other: `test_reentrancy_blocked_allPairs` in both suites (16 pairs in the book, 9 in the pool) |
+| Reentrancy | Every function that moves pool or book funds is `nonReentrant` (transient-storage guard). The LP token's inherited `transfer`, `transferFrom` and `approve` are not: they make no external call, and shares are minted or burned before any token moves | Every guarded function re-entered from every other: `test_reentrancy_blocked_allPairs` in both suites (16 pairs in the book, 9 in the pool) |
 | Checks-effects-interactions | All state is written before the first token transfer in every function | Manual review; Slither pass 2 |
 | Rounding | The pool rounds every result in its own favour. The book does not round: lot and tick units make every amount exact | Invariants 1–2 (k and √k per share never fall), invariant 5 (the book's balance is exactly what it owes), `testFuzz_addRemove_noProfit` |
 | Unbounded loops | One loop in `src/`, capped at `MAX_FILLS` = 32 | Invariant 9; T5 in `results/gas.json` |
@@ -160,7 +173,7 @@ There are no High, Medium or Low findings in `src/`, and no High or Medium findi
 
 **This pass cannot see reentrancy.** OpenZeppelin 5.7's `SafeERC20` makes its calls in inline assembly, and Slither does not treat those as external calls. This was found by planting a reentrancy bug in `withdraw` in a copy of the code: Slither reported nothing.
 
-**Pass 2: the same code with `SafeERC20` swapped for plain ERC-20 calls** (`slither_plain_calls.json`, 58 findings). On this copy Slither does report the planted bug (`reentrancy-no-eth`, Medium). On the real logic it reports **no reentrancy finding**. The 15 extra findings are all `unchecked-transfer` (High). They are an artefact of the swap: they say the plain calls' return values are ignored, which is what `SafeERC20` checks in the real code.
+**Pass 2: the same code with `SafeERC20` swapped for plain ERC-20 calls** (`slither_plain_calls.json`, 58 findings). On this copy Slither does report the planted bug (`reentrancy-no-eth`, Medium). On the real logic it reports **no reentrancy finding**. That depends partly on the guards: with every `nonReentrant` also removed, it reports six Low `reentrancy-events` findings, one for each function that moves tokens, because events are emitted after the transfer. They are accepted: the guards stop re-entry, so the order of events cannot be changed. It reports no Medium or High reentrancy finding even then, which supports the checks-effects-interactions claim. The 15 extra findings are all `unchecked-transfer` (High). They are an artefact of the swap: they say the plain calls' return values are ignored, which is what `SafeERC20` checks in the real code.
 
 ## Limits of this review
 

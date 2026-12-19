@@ -110,7 +110,11 @@ contract SlippageBench is BenchBase {
     function _add(string memory venue, uint256 i, Row memory r, uint256 noFeePrice) internal returns (string memory) {
         bool isBuy = i % 2 == 0;
         uint256 size = SIZES[i / 2] * 1e18;
-        vm.serializeUint("row", "price_e18", r.price);
+        // 1e15 and not 1e18: larger values would be written as strings, not numbers.
+        vm.serializeUint("row", "price_e15", r.price / 1_000);
+        vm.serializeUint("row", "price_noFee_e15", noFeePrice / 1_000);
+        // Size at mid over the 2,000,000 QUOTE deployed, in 1e-4 bp.
+        vm.serializeUint("row", "share_of_capital_bp_e4", size * P0 / 1e18 * 1e8 / 2_000_000e18);
         vm.serializeInt("row", "cost_bp_e4", _costBp(isBuy, r.price));
         vm.serializeInt("row", "cost_noFee_bp_e4", _costBp(isBuy, noFeePrice));
         vm.serializeUint("row", "fill_fraction_bp", r.filled * 10_000 / size);

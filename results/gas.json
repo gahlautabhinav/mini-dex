@@ -3,6 +3,11 @@
     "gross": 61461,
     "net": 49169
   },
+  "knockout_take_batch32": {
+    "gross": 2567976,
+    "net": 2107176
+  },
+  "knockout_take_batch32_perOrder_net": 65849,
   "knockout_take_freshCredit": {
     "gross": 132185,
     "net": 117785

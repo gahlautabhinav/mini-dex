@@ -1,0 +1,58 @@
+{
+  "buy_1": {
+    "deviation_milliticks": 899,
+    "within_one_tick": true
+  },
+  "buy_10": {
+    "deviation_milliticks": 500,
+    "within_one_tick": true
+  },
+  "buy_100": {
+    "deviation_milliticks": 501,
+    "within_one_tick": true
+  },
+  "buy_1000": {
+    "deviation_milliticks": 510,
+    "within_one_tick": true
+  },
+  "buy_10000": {
+    "deviation_milliticks": 638,
+    "within_one_tick": true
+  },
+  "buy_20000": {
+    "deviation_milliticks": 899,
+    "within_one_tick": true
+  },
+  "buy_50000": {
+    "deviation_milliticks": 5024,
+    "within_one_tick": false
+  },
+  "sell_1": {
+    "deviation_milliticks": 900,
+    "within_one_tick": true
+  },
+  "sell_10": {
+    "deviation_milliticks": 500,
+    "within_one_tick": true
+  },
+  "sell_100": {
+    "deviation_milliticks": 501,
+    "within_one_tick": true
+  },
+  "sell_1000": {
+    "deviation_milliticks": 509,
+    "within_one_tick": true
+  },
+  "sell_10000": {
+    "deviation_milliticks": 576,
+    "within_one_tick": true
+  },
+  "sell_20000": {
+    "deviation_milliticks": 618,
+    "within_one_tick": true
+  },
+  "sell_50000": {
+    "deviation_milliticks": 654,
+    "within_one_tick": true
+  }
+}
