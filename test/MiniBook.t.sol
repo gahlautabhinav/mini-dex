@@ -423,8 +423,8 @@ contract MiniBookTest is Test {
         book.placeLimit(false, 10_000, 5_000, FAR);
     }
 
-    /// A maker who sees a pending take can cancel and re-quote up to the taker's limit. The taker
-    /// never pays more than `worstTick`, which is the only protection.
+    /// A maker who sees a pending take can cancel and re-quote up to the taker's limit. For a
+    /// buy, `worstTick` is the only price protection: `minOut` is in BASE and limits quantity.
     function test_frontRun_makerRequotesUpToWorstTick() public {
         _place(alice, false, 10_001, 500);
         vm.startPrank(alice); // seen bob's pending buy with worstTick 10,050
@@ -434,6 +434,18 @@ contract MiniBookTest is Test {
         uint256 q0 = quote.balanceOf(bob);
         _buy(500, 10_050);
         assertEq(q0 - quote.balanceOf(bob), _q(500, 10_050)); // 49 ticks worse than quoted
+    }
+
+    /// For a sell, `minOut` is in QUOTE, so it protects the price as well as `worstTick` does.
+    function test_frontRun_sellMinOutProtects() public {
+        _place(alice, true, 9_999, 500);
+        vm.startPrank(alice); // seen bob's pending sell with worstTick 9,950
+        book.cancel(1);
+        book.placeLimit(true, 9_950, 500, FAR);
+        vm.stopPrank();
+        vm.prank(bob);
+        vm.expectRevert(MiniBook.InsufficientOutput.selector);
+        book.marketOrder(false, 500, 9_950, _q(500, 9_999), FAR);
     }
 
     /// A minimum ask at tick 1 blocks every bid until someone takes it, which costs almost nothing.

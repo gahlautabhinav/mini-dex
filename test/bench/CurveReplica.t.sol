@@ -11,7 +11,8 @@ import {BenchBase} from "./BenchBase.sol";
 /// the fill cap. Writes results/curve_replica.json.
 ///
 /// One case misses: buying 50,000 BASE (half the pool) is about 5 ticks off. It walks 30,000 ticks
-/// of a few hundred lots each, and rounding every one down to whole lots adds up (amendment A2).
+/// of about 1,700 lots on average (about 620 at the far end), and rounding every one down to whole
+/// lots adds up (amendment A2).
 contract CurveReplicaBench is BenchBase {
     uint256 constant ONE_TICK = 1e15; // 0.001 QUOTE
 

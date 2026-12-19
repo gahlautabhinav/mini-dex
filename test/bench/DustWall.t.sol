@@ -62,8 +62,7 @@ contract DustWallBench is BenchBase {
         vm.revertToState(snap);
         vm.serializeUint("wall", "attacker_gas_net", attackerGas);
         vm.serializeUint("wall", "taker_extra_gas_net", takerExtra);
-        vm.serializeUint("wall", "reverted_take_gas_net", revertedGas);
-        string memory row = vm.serializeUint("wall", "ratio_x100", attackerGas * 100 / takerExtra);
+        string memory row = vm.serializeUint("wall", "reverted_take_gas_net", revertedGas);
         console2.log(name, attackerGas, takerExtra, revertedGas);
         return vm.serializeString("dustwall", name, row);
     }

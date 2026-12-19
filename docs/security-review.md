@@ -14,9 +14,9 @@ This is a **self-audit** by the project itself, with AI assistance. No independe
 | Low | 1 | 1 |
 | Info | 10 | 0 |
 
-"Open by design" means the behaviour is known, has a test that demonstrates it, and is left as it is for the reason given. None of the four Medium findings is fixed in the contracts. M-1 and M-3 need callers to set minimums, and M-4 needs takers to accept partial fills. M-2 has no user-side protection.
+"Open by design" means the behaviour is known, has a test that demonstrates it, and is left as it is for the reason given. None of the four Medium findings is fixed in the contracts. M-1 and M-3 need callers to set tight limits, and M-4 needs takers to accept partial fills. M-2 has no user-side protection.
 
-**Ratings.** High: funds can be taken from a user who uses the contract as intended. Medium: funds are lost if a caller leaves an offered protection off, or a core property can be broken for less than it costs the victim. Low: griefing that costs the attacker more than the victim, or a minor defect. Info: design limits and unsupported use.
+**Ratings.** High: funds can be taken from a user who uses the contract as intended. Medium: funds are lost if a caller leaves an offered protection off, or an attacker can break a property users rely on for less gas than it costs the victims, counting every victim of the same attack. Low: griefing that costs the attacker more than the harm it does, or a minor defect. Info: design limits and unsupported use.
 
 ## Method
 
@@ -32,9 +32,9 @@ This is a **self-audit** by the project itself, with AI assistance. No independe
 |---|---|---|---|---|
 | M-1 | Medium | First depositor can skew the price of a tiny pool | Open: callers set minimums | `test_skewAttack_noMins_victimLoses`, `test_skewAttack_blockedByMinAmounts` |
 | M-2 | Medium | A 1-lot take can knock out a small resting order | Open: pre-registered rule | `test_knockout_oneLotRemovesMinimumOrder`, `testFuzz_knockout_anySize` |
-| M-3 | Medium | Swaps without a tight minimum can be sandwiched | Open: callers set minimums | `test_sandwich_minOutProtects` |
+| M-3 | Medium | Trades with loose limits can be front-run | Open: callers set tight limits | `test_sandwich_minOutProtects`, `test_frontRun_makerRequotesUpToWorstTick`, `test_frontRun_sellMinOutProtects` |
 | M-4 | Medium | Dust wall blocks or delays large takers | Open: takers accept partial fills | `test_dustWall` |
-| L-1 | Low | Orders can be front-run | Open: public mempool | `test_frontRun_postOnlyOrderReverts`, `test_frontRun_makerRequotesUpToWorstTick` |
+| L-1 | Low | Limit orders can be front-run | Open: public mempool | `test_frontRun_postOnlyOrderReverts` |
 | L-2 | Low | Auto-cancelled remainders emitted no event | Fixed in `c1d5832` | `test_market_walksLevels_and_autoCancelsDust`, `test_market_sell_autoCancelsBidRemainder` |
 | I-1 | Info | Fee-on-transfer and rebasing tokens are unsupported | Open | `test_feeOnTransfer_breaks`, `test_rebase_breaks`, `test_unsupported_feeOnTransfer_underfunds`, `test_unsupported_rebase_lastMakerUnpaid` |
 | I-2 | Info | Views can run ahead of balances with hook tokens | Open: unsupported | `test_readOnlyReentrancy_viewsRunAhead` |
@@ -61,17 +61,20 @@ When a partial fill leaves a maker with fewer than 100 lots (0.1 BASE), the book
 
 **What is affected.** Any order whose remainder falls to 1–99 lots, not only minimum-size ones. The taker has to buy everything except that remainder, so the attack is cheap only against small orders: removing a 100-lot order takes 1 lot, and removing a 10,000-lot order takes at least 9,901. One call leaves at most one such remainder, so it knocks out at most one order and 99 lots.
 
-**Cost, for a 100-lot ask at tick 10,001** (net gas from `results/gas.json`):
+**Cost of knocking out a 100-lot ask at tick 10,001.** Per order, the attacker pays 0.010001 QUOTE and receives 0.001 BASE, which is the maker's own price. The maker loses no tokens: 0.099 BASE is credited back. The gas, net:
 
-| | Gas | Tokens |
-|---|---|---|
-| Attacker, first time against this maker | 117,785 | pays 0.010001 QUOTE, receives 0.001 BASE: the maker's own price |
-| Attacker, when the maker already has credit in both tokens | 83,585 | same |
-| Attacker, batching 32 knockouts of 32 makers in one transaction | 65,849 per order | same, per order |
-| Maker: the wasted placement | 127,917 | none lost: 0.099 BASE is credited back |
-| Maker: withdrawing the returned escrow | 40,243 | — |
+<!-- gen:knockout -->
+| Attack | Attacker, per order | Maker, per order | Attacker / maker |
+| --- | --- | --- | --- |
+| One order per transaction, maker without credit | 117,785 | 168,160 | 0.70× |
+| One order per transaction, maker with credit in both tokens | 83,585 | 168,160 | 0.50× |
+| 32 makers in one transaction, without credit | 65,849 | 168,160 | 0.39× |
+| 32 makers in one transaction, with credit in both tokens | 36,412 | 168,160 | 0.22× |
 
-The maker loses 168,160 gas, so the attacker pays 0.70× of that the first time, 0.50× afterwards, and **0.39× when batching**. Placing the order again costs the maker another 127,917.
+The maker's 168,160 is 127,917 for the wasted placement plus 40,243 for withdrawing the returned escrow.
+<!-- /gen:knockout -->
+
+Placing the order again costs another placement. Deploying and funding the batching contract is not counted.
 
 **What it breaks.** Price-time priority does not hold for small makers: an order can lose its place without being filled. An attacker can clear small orders from the top of the book and then rest their own order ahead of where those stood.
 
@@ -85,11 +88,18 @@ The maker loses 168,160 gas, so the attacker pays 0.70× of that the first time,
 | Reject takes that would leave a small remainder | Honest takers would see reverts that depend on the size of a stranger's order, and any maker could cause them by choosing an awkward size |
 | Minimum size for market orders, for example 100 lots | Best candidate for a later version. The attacker would have to trade at least 0.1 BASE per call. It reduces the problem but does not remove it: a 101-lot take can fill one 100-lot order and knock out the next |
 
-### M-3: Swaps without a tight minimum can be sandwiched
+### M-3: Trades with loose limits can be front-run
 
-An attacker who sees a pending swap can trade ahead of it and reverse the trade afterwards. In the test, the attacker moves the pool with 10% of its BASE reserve. A victim with `minAmountOut = 0` receives at least 15% less than the quoted amount, and the attacker profits after paying the 0.30% fee twice. With a 0.5% tolerance the victim's swap reverts instead.
+**On the AMM: sandwiching.** An attacker who sees a pending swap can trade ahead of it and reverse the trade afterwards. In the test, the attacker moves the pool with 10% of its BASE reserve. A victim with `minAmountOut = 0` receives at least 15% less than the quoted amount, and the attacker profits after paying the 0.30% fee twice. With a 0.5% tolerance the victim's swap reverts instead.
 
-**Protection:** `minAmountOut` and `deadline` on `swapExactIn`; `worstTick`, `minOut` and `deadline` on `marketOrder`. The contracts cannot choose a safe value, and neither computes one for the caller. A swap that reverts still costs the victim gas.
+**On the book: re-quoting.** A maker who sees a pending take can cancel and place the order again at the taker's `worstTick`. In the test, a buyer who allowed 49 ticks of slack pays all 49.
+
+**Protection:**
+- `swapExactIn`: `minAmountOut`.
+- `marketOrder`, selling BASE: `worstTick`, and `minOut`, which is in QUOTE.
+- `marketOrder`, buying BASE: `worstTick` only. Here `minOut` is in BASE, so it limits the quantity and not the price.
+
+Both functions also take a `deadline`. The contracts cannot choose a safe limit and do not compute one for the caller. A trade that reverts still costs the victim gas.
 
 ### M-4: Dust wall blocks or delays large takers
 
@@ -98,31 +108,32 @@ An attacker rests 32 minimum-size orders at a better price than the rest of the 
 - **Partial fills accepted** (`minOut` low): the call succeeds, clears the wall, and the taker sends another call.
 - **`minOut` set for the full size:** the call reverts. **The wall is not consumed**, so it stops the next such taker too, at no further cost to the attacker.
 
-Net gas, taker buying 1,000 BASE (`results/dustwall.json`):
+Net gas, taker buying 1,000 BASE:
 
+<!-- gen:dustwall -->
 | Wall built from | Attacker | Taker's extra gas, partial fills | Attacker / taker | Taker's loss per reverted call |
-|---|---|---|---|---|
-| 32 addresses, one transaction each | 3,550,720 | 1,061,732 | **3.34×** | 1,293,373 |
-| 32 addresses, one batched transaction | 2,217,420 | 1,061,732 | **2.09×** | 1,293,373 |
-| 1 address, one transaction each | 3,550,720 | 518,612 | 6.84× | 614,473 |
-| 1 address, one batched transaction | 1,929,120 | 518,612 | 3.71× | 614,473 |
+| --- | --- | --- | --- | --- |
+| 32 addresses, one transaction each | 3,550,720 | 1,061,732 | 3.34× | 1,293,373 |
+| 32 addresses, one batched transaction | 2,217,420 | 1,061,732 | 2.09× | 1,293,373 |
+| 1 address, one transaction per order | 3,550,720 | 518,612 | 6.85× | 614,473 |
+| 1 address, one batched transaction | 1,929,120 | 518,612 | 3.72× | 614,473 |
+<!-- /gen:dustwall -->
 
 Deploying, funding and approving the addresses is not counted, and raises the attacker's cost.
 
 **Two pre-registered expectations missed:**
 - **The ratio.** The estimate was about 3.7× for the first row, and the measurement is 3.34×. The taker's cost was close (1.06M against 1.09M). The attacker's was lower (3.55M against 4.07M), because the estimate charged all 32 placements at the empty-tick price and only the first one opens a tick.
-- **The rating.** The expected rating was Low. It is Medium, because two takers who set `minOut` for the full size together lose more gas (2.59M) than a batched wall costs (2.22M).
+- **The rating.** The expected rating was Low. It is Medium, because the property it breaks, that a large take completes in one call, costs the victims more than the attacker: two takers who set `minOut` for the full size together lose more gas (2.59M) than a batched wall costs (2.22M). One such taker loses less.
 
 **Protection:** use `worstTick` to limit the price, leave `minOut` low enough to accept a partial fill, check `filledLots`, and send another call for the rest. Each wall then costs the attacker at least twice what it costs the taker. It is not High because no funds are lost, the wall is real liquidity sold at the attacker's own price, and gas per call stays bounded.
 
-### L-1: Orders can be front-run
+### L-1: Limit orders can be front-run
 
-Pending transactions are public. Someone who sees one can:
-- **against a maker:** rest an order one tick (0.001 QUOTE) better and take priority over it;
-- **against a maker:** rest the opposite side at its price, so that the post-only check rejects it. The attacker's order is then really on offer at that price, so this costs escrow and a placement;
-- **against a taker:** cancel a resting order and place it again at the taker's `worstTick`.
+Pending orders are public. Someone who sees one can:
+- rest an order one tick (0.001 QUOTE) better and take priority over it;
+- rest the opposite side at its price, so that the post-only check rejects it. The attacker's order is then really on offer at that price, so this costs escrow and a placement.
 
-The book does not mitigate any of these. A maker loses priority or the gas of a reverted call, never escrow. A taker never pays more than `worstTick`, so a loose `worstTick` is the book's version of M-3. Commit-reveal placement or batch auctions would help and are out of scope.
+The book does not mitigate either. The maker loses priority or the gas of a reverted call, never escrow. Commit-reveal placement or batch auctions would help and are out of scope. Front-running of takers is M-3.
 
 ### L-2: Auto-cancelled remainders emitted no event (fixed)
 
@@ -173,7 +184,7 @@ There are no High, Medium or Low findings in `src/`, and no High or Medium findi
 
 **This pass cannot see reentrancy.** OpenZeppelin 5.7's `SafeERC20` makes its calls in inline assembly, and Slither does not treat those as external calls. This was found by planting a reentrancy bug in `withdraw` in a copy of the code: Slither reported nothing.
 
-**Pass 2: the same code with `SafeERC20` swapped for plain ERC-20 calls** (`slither_plain_calls.json`, 58 findings). On this copy Slither does report the planted bug (`reentrancy-no-eth`, Medium). On the real logic it reports **no reentrancy finding**. That depends partly on the guards: with every `nonReentrant` also removed, it reports six Low `reentrancy-events` findings, one for each function that moves tokens, because events are emitted after the transfer. They are accepted: the guards stop re-entry, so the order of events cannot be changed. It reports no Medium or High reentrancy finding even then, which supports the checks-effects-interactions claim. The 15 extra findings are all `unchecked-transfer` (High). They are an artefact of the swap: they say the plain calls' return values are ignored, which is what `SafeERC20` checks in the real code.
+**Pass 2: the same code with `SafeERC20` swapped for plain ERC-20 calls** (`slither_plain_calls.json`, 58 findings). On this copy Slither does report the planted bug (`reentrancy-no-eth`, Medium). On the real logic it reports **no reentrancy finding**. That depends partly on the guards: with every `nonReentrant` also removed, it reports six Low `reentrancy-events` findings: six of the seven functions that move tokens emit an event after the transfer, and `marketOrder` emits its events first. They are accepted: the guards stop re-entry, so the order of events cannot be changed. It reports no Medium or High reentrancy finding even then, which supports the checks-effects-interactions claim. The 15 extra findings are all `unchecked-transfer` (High). They are an artefact of the swap: they say the plain calls' return values are ignored, which is what `SafeERC20` checks in the real code.
 
 ## Limits of this review
 

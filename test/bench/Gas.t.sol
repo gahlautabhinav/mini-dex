@@ -87,14 +87,23 @@ contract GasBench is BenchBase {
         vm.revertToState(snap);
 
         snap = vm.snapshotState();
-        // Cheapest form: one transaction knocks out 32 orders of 32 makers.
+        // Batched: one transaction knocks out 32 orders of 32 makers. Makers without credit first,
+        // then the cheapest case for the attacker: the same makers again, now with credit in both tokens.
+        address[32] memory victims;
+        for (uint16 i; i < 32; ++i) victims[i] = book.getOrder(book.getLevel(false, MID + 1 + i).head).maker;
         WallMaker attacker = new WallMaker(book, base, quote);
         quote.mint(address(attacker), 1e24);
         attacker.knockout(32);
-        uint256 net = _log("knockout_take_batch32");
-        vm.serializeUint(OUT, "knockout_take_batch32_perOrder_net", net / 32);
+        _log("knockout_batch32_freshCredit");
         assertFalse(book.isLive(false, MID + 32));
         assertTrue(book.isLive(false, MID + 33));
+        for (uint16 i; i < 32; ++i) {
+            vm.prank(victims[i]);
+            book.placeLimit(false, MID + 1 + i, 100, block.timestamp + 1);
+        }
+        attacker.knockout(32);
+        _log("knockout_batch32_warmCredit");
+        assertFalse(book.isLive(false, MID + 32));
         vm.revertToState(snap);
     }
 
