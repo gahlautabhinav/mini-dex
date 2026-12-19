@@ -6,23 +6,23 @@
   "actions": {
    "add": {
     "calls": 32060,
-    "skips": 2180,
+    "skips": 2193,
     "worst_run_skip_pct": 27.9
    },
    "donate": {
     "calls": 32144,
-    "skips": 476,
-    "worst_run_skip_pct": 11.7
+    "skips": 451,
+    "worst_run_skip_pct": 8.3
    },
    "remove": {
     "calls": 31903,
-    "skips": 845,
-    "worst_run_skip_pct": 22.0
+    "skips": 863,
+    "worst_run_skip_pct": 23.3
    },
    "swap": {
     "calls": 31893,
-    "skips": 1831,
-    "worst_run_skip_pct": 26.1
+    "skips": 1930,
+    "worst_run_skip_pct": 27.1
    }
   }
  },
@@ -33,12 +33,12 @@
   "actions": {
    "cancel": {
     "calls": 31876,
-    "skips": 1252,
-    "worst_run_skip_pct": 24.1
+    "skips": 1291,
+    "worst_run_skip_pct": 23.3
    },
    "market": {
     "calls": 32246,
-    "skips": 1247,
+    "skips": 1260,
     "worst_run_skip_pct": 24.0
    },
    "place": {
@@ -48,11 +48,11 @@
    },
    "withdraw": {
     "calls": 31836,
-    "skips": 386,
-    "worst_run_skip_pct": 14.8
+    "skips": 437,
+    "worst_run_skip_pct": 16.5
    }
   },
-  "runs_reaching_32_fills": 255,
-  "crossing_orders_rejected": 62923
+  "runs_reaching_32_fills": 253,
+  "crossing_orders_rejected": 63794
  }
 }

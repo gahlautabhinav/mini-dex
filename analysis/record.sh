@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export LC_ALL=C
+# Windows line endings shift the line numbers that Slither reports.
+if grep -rl $'\r' src test; then echo "the files above have CRLF line endings: convert them to LF" >&2; exit 1; fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 rm -rf results # so that a result nothing writes any more disappears instead of going stale
@@ -12,6 +14,9 @@ mkdir results
 copy() { # a throwaway copy of the project, so that nothing here is edited or slowed down by this disk
     mkdir "$1"
     cp -r src test lib analysis foundry.toml remappings.txt "$1"
+    # Without this, a clone made with --recurse-submodules gives other invariant call counts: forge finds
+    # more remappings in there, which changes the bytecode hash, which feeds the fuzzer.
+    rm -rf "${1:?}"/lib/*/lib
 }
 logged() { # output file, command...: run quietly, but show everything if the command fails
     local out=$1

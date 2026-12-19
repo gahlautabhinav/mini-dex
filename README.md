@@ -174,15 +174,15 @@ The [self-audit](docs/security-review.md) found no Critical or High issues. Four
 | Suite | Action | Calls | Skipped | Skipped, worst run |
 | --- | --- | --- | --- | --- |
 | pool | add | 32,060 | 6.8% | 27.9% |
-| pool | donate | 32,144 | 1.5% | 11.7% |
-| pool | remove | 31,903 | 2.6% | 22.0% |
-| pool | swap | 31,893 | 5.7% | 26.1% |
-| book | cancel | 31,876 | 3.9% | 24.1% |
+| pool | donate | 32,144 | 1.4% | 8.3% |
+| pool | remove | 31,903 | 2.7% | 23.3% |
+| pool | swap | 31,893 | 6.1% | 27.1% |
+| book | cancel | 31,876 | 4.1% | 23.3% |
 | book | market | 32,246 | 3.9% | 24.0% |
 | book | place | 32,042 | 0.0% | 0.0% |
-| book | withdraw | 31,836 | 1.2% | 14.8% |
+| book | withdraw | 31,836 | 1.4% | 16.5% |
 
-No call reverted. In the book suite, 255 of 256 runs reached the 32-fill cap, and 62,923 crossing limit orders were sent and rejected, so neither check passes just because nothing tried to break it.
+No call reverted. In the book suite, 253 of 256 runs reached the 32-fill cap, and 63,794 crossing limit orders were sent and rejected, so neither check passes just because nothing tried to break it.
 <!-- /gen:invariants -->
 
 **Mutation checks.** 7 of 7 bugs planted in the order book are caught ([`analysis/mutants.sh`](analysis/mutants.sh)). This is an ad hoc check, not a full mutation campaign.

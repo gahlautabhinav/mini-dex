@@ -76,48 +76,48 @@
   "confidence": "Medium",
   "check": "unchecked-transfer",
   "in_src": true,
-  "where": "src/MiniPool.sol:104",
-  "what": "MiniPool.removeLiquidity(uint256,uint256,uint256,address,uint256) (src/MiniPool.sol#104-125) ignores return value by token0.transfer(to,amount0) (src/MiniPool.sol#121-122)"
+  "where": "src/MiniPool.sol:108",
+  "what": "MiniPool.removeLiquidity(uint256,uint256,uint256,address,uint256) (src/MiniPool.sol#108-128) ignores return value by token0.transfer(to,amount0) (src/MiniPool.sol#125)"
  },
  {
   "impact": "High",
   "confidence": "Medium",
   "check": "unchecked-transfer",
   "in_src": true,
-  "where": "src/MiniPool.sol:104",
-  "what": "MiniPool.removeLiquidity(uint256,uint256,uint256,address,uint256) (src/MiniPool.sol#104-125) ignores return value by token1.transfer(to,amount1) (src/MiniPool.sol#123-124)"
+  "where": "src/MiniPool.sol:108",
+  "what": "MiniPool.removeLiquidity(uint256,uint256,uint256,address,uint256) (src/MiniPool.sol#108-128) ignores return value by token1.transfer(to,amount1) (src/MiniPool.sol#126)"
  },
  {
   "impact": "High",
   "confidence": "Medium",
   "check": "unchecked-transfer",
   "in_src": true,
-  "where": "src/MiniPool.sol:130",
-  "what": "MiniPool.swapExactIn(bool,uint256,uint256,address,uint256) (src/MiniPool.sol#130-147) ignores return value by tIn.transferFrom(msg.sender,address(this),amountIn) (src/MiniPool.sol#144-145)"
+  "where": "src/MiniPool.sol:132",
+  "what": "MiniPool.swapExactIn(bool,uint256,uint256,address,uint256) (src/MiniPool.sol#132-150) ignores return value by tIn.transferFrom(msg.sender,address(this),amountIn) (src/MiniPool.sol#147)"
  },
  {
   "impact": "High",
   "confidence": "Medium",
   "check": "unchecked-transfer",
   "in_src": true,
-  "where": "src/MiniPool.sol:130",
-  "what": "MiniPool.swapExactIn(bool,uint256,uint256,address,uint256) (src/MiniPool.sol#130-147) ignores return value by tOut.transfer(to,amountOut) (src/MiniPool.sol#145-146)"
+  "where": "src/MiniPool.sol:132",
+  "what": "MiniPool.swapExactIn(bool,uint256,uint256,address,uint256) (src/MiniPool.sol#132-150) ignores return value by tOut.transfer(to,amountOut) (src/MiniPool.sol#148)"
  },
  {
   "impact": "High",
   "confidence": "Medium",
   "check": "unchecked-transfer",
   "in_src": true,
-  "where": "src/MiniPool.sol:63",
-  "what": "MiniPool.addLiquidity(uint256,uint256,uint256,uint256,address,uint256) (src/MiniPool.sol#63-103) ignores return value by token0.transferFrom(msg.sender,address(this),amount0) (src/MiniPool.sol#98-100)"
+  "where": "src/MiniPool.sol:64",
+  "what": "MiniPool.addLiquidity(uint256,uint256,uint256,uint256,address,uint256) (src/MiniPool.sol#64-105) ignores return value by token0.transferFrom(msg.sender,address(this),amount0) (src/MiniPool.sol#102)"
  },
  {
   "impact": "High",
   "confidence": "Medium",
   "check": "unchecked-transfer",
   "in_src": true,
-  "where": "src/MiniPool.sol:63",
-  "what": "MiniPool.addLiquidity(uint256,uint256,uint256,uint256,address,uint256) (src/MiniPool.sol#63-103) ignores return value by token1.transferFrom(msg.sender,address(this),amount1) (src/MiniPool.sol#101-102"
+  "where": "src/MiniPool.sol:64",
+  "what": "MiniPool.addLiquidity(uint256,uint256,uint256,uint256,address,uint256) (src/MiniPool.sol#64-105) ignores return value by token1.transferFrom(msg.sender,address(this),amount1) (src/MiniPool.sol#103)"
  },
  {
   "impact": "Informational",
