@@ -11,8 +11,9 @@ import {MockERC20} from "../mocks/MockERC20.sol";
 contract BookHandler is Test {
     uint256 constant FAR = type(uint256).max;
     uint256 constant ACTOR_FUNDS = 1e30;
-    /// Bids rest in [LO, HI - 1], asks in [LO + 1, HI], so clamping to the book's own best
-    /// price always leaves a valid tick; crossing is prevented by the contract, not assumed here.
+    /// Bids rest in [LO, HI - 1], asks in [LO + 1, HI], so a crossing price can always be moved
+    /// to the nearest valid tick. Crossing prices are first submitted as they are and must be
+    /// rejected by the contract (see `crossingAccepted`); only then is the order placed next to them.
     uint16 public constant LO = 9_980;
     uint16 public constant HI = 10_020;
 
@@ -23,6 +24,8 @@ contract BookHandler is Test {
 
     uint32[] internal _live;
     uint256 public maxFillsSeen;
+    uint256 public crossingAttempts;
+    bool public crossingAccepted;
     mapping(bytes32 => uint256) public calls;
     mapping(bytes32 => uint256) public skips;
 
@@ -61,19 +64,26 @@ contract BookHandler is Test {
     }
 
     function _placeOne(address maker, bool isBid, uint256 tickSeed, uint256 lotsSeed) internal {
-        uint16 tick;
-        if (isBid) {
-            tick = uint16(bound(tickSeed, LO, HI - 1));
-            (bool e, uint16 ask) = book.bestAsk();
-            if (e && tick >= ask) tick = ask - 1;
-        } else {
-            tick = uint16(bound(tickSeed, LO + 1, HI));
-            (bool e, uint16 bid) = book.bestBid();
-            if (e && tick <= bid) tick = bid + 1;
-        }
         uint64 lots = uint64(bound(lotsSeed, book.MIN_ORDER_LOTS(), 5_000));
+        uint16 tick = uint16(isBid ? bound(tickSeed, LO, HI - 1) : bound(tickSeed, LO + 1, HI));
+        (bool e, uint16 best) = isBid ? book.bestAsk() : book.bestBid();
+        if (e && (isBid ? tick >= best : tick <= best)) {
+            _expectCrossRejected(maker, isBid, tick, lots);
+            tick = isBid ? best - 1 : best + 1;
+        }
         vm.prank(maker);
         _live.push(book.placeLimit(isBid, tick, lots, FAR));
+    }
+
+    /// A crossing limit order must revert with WouldCross, whatever its size or price.
+    function _expectCrossRejected(address maker, bool isBid, uint16 tick, uint64 lots) internal {
+        ++crossingAttempts;
+        vm.prank(maker);
+        try book.placeLimit(isBid, tick, lots, FAR) {
+            crossingAccepted = true;
+        } catch (bytes memory err) {
+            require(bytes4(err) == MiniBook.WouldCross.selector, "unexpected revert on crossing order");
+        }
     }
 
     function cancel(uint256 orderSeed) external {

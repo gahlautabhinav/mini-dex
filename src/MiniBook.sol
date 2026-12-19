@@ -55,6 +55,8 @@ contract MiniBook is ReentrancyGuardTransient {
     event Placed(uint32 indexed orderId, address indexed maker, bool isBid, uint16 tick, uint64 lots);
     event Cancelled(uint32 indexed orderId, address indexed maker, uint64 lotsReturned);
     event Filled(uint32 indexed orderId, address indexed maker, address indexed taker, uint16 tick, uint64 lots);
+    /// @dev A partial fill left less than MIN_ORDER_LOTS: the rest was cancelled and its escrow credited.
+    event RemainderCancelled(uint32 indexed orderId, address indexed maker, uint64 lots);
     event Withdrawn(address indexed maker, IERC20 indexed token, uint256 amount);
 
     error Expired();
@@ -225,6 +227,7 @@ contract MiniBook is ReentrancyGuardTransient {
 
         if (isBuy) _credit[maker][quote] += quoteFor(filled, tick);
         else _credit[maker][base] += uint256(filled) * LOT;
+        emit Filled(id, maker, msg.sender, tick, filled);
 
         if (rest >= MIN_ORDER_LOTS) {
             o.lots = rest;
@@ -234,10 +237,10 @@ contract MiniBook is ReentrancyGuardTransient {
                 // Escrow of the cancelled remainder goes back to the maker's credit.
                 if (isBuy) _credit[maker][base] += uint256(rest) * LOT;
                 else _credit[maker][quote] += quoteFor(rest, tick);
+                emit RemainderCancelled(id, maker, rest);
             }
             _remove(id, lots);
         }
-        emit Filled(id, maker, msg.sender, tick, filled);
     }
 
     /// @dev Unlink an order holding `lots` from its level, clearing the level and bitmap bit when empty.

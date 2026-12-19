@@ -15,4 +15,18 @@ abstract contract GasLib is Test {
         uint256 cap = gross / 5;
         net = gross - (refund < cap ? refund : cap);
     }
+
+    /// @notice Least-squares slope of ys[i] against x = i + 1, rounded down.
+    function _slope(uint256[] memory ys) internal pure returns (uint256) {
+        uint256 n = ys.length;
+        (uint256 sx, uint256 sy, uint256 sxx, uint256 sxy) = (0, 0, 0, 0);
+        for (uint256 i; i < n; ++i) {
+            uint256 x = i + 1;
+            sx += x;
+            sy += ys[i];
+            sxx += x * x;
+            sxy += x * ys[i];
+        }
+        return (n * sxy - sx * sy) / (n * sxx - sx * sx);
+    }
 }

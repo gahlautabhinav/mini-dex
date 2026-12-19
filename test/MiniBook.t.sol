@@ -7,6 +7,9 @@ import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/Reentrancy
 import {MiniBook} from "../src/MiniBook.sol";
 import {MockERC20} from "./mocks/MockERC20.sol";
 import {ReentrantERC20} from "./mocks/ReentrantERC20.sol";
+import {FeeOnTransferERC20} from "./mocks/FeeOnTransferERC20.sol";
+import {RebasingERC20} from "./mocks/RebasingERC20.sol";
+import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 import {GasLib} from "./bench/GasLib.sol";
 
 contract MiniBookTest is GasLib {
@@ -234,6 +237,10 @@ contract MiniBookTest is GasLib {
         _place(alice, false, 10_001, 100);
         _place(alice, false, 10_002, 100);
         uint256 q0 = quote.balanceOf(bob);
+        vm.expectEmit(address(book));
+        emit MiniBook.Filled(1, alice, bob, 10_003, 50);
+        vm.expectEmit(address(book));
+        emit MiniBook.RemainderCancelled(1, alice, 50);
         (uint64 filled, uint256 out, uint256 fills) = _buy(250, 10_100);
         assertEq(filled, 250);
         assertEq(out, 250 * LOT);
@@ -246,6 +253,8 @@ contract MiniBookTest is GasLib {
 
     function test_market_sell_autoCancelsBidRemainder() public {
         _place(alice, true, 9_999, 150);
+        vm.expectEmit(address(book));
+        emit MiniBook.RemainderCancelled(1, alice, 50);
         (uint64 filled, uint256 out,) = _sell(100, 9_000);
         assertEq(filled, 100);
         assertEq(out, _q(100, 9_999));
@@ -338,24 +347,92 @@ contract MiniBookTest is GasLib {
         assertEq(quote.balanceOf(address(book)), 0);
     }
 
-    function test_reentrancy_blocked() public {
+    /// Every state-changing function, re-entered from every other one through a hook token.
+    function test_reentrancy_blocked_allPairs() public {
         ReentrantERC20 hook = new ReentrantERC20();
-        MiniBook b = new MiniBook(IERC20(address(hook)), IERC20(address(quote)));
+        IERC20 hookToken = IERC20(address(hook));
+        MiniBook b = new MiniBook(hookToken, IERC20(address(quote)));
         _fund(alice, hook, quote, address(b));
         _fund(bob, hook, quote, address(b));
+        vm.startPrank(alice);
+        b.placeLimit(false, 10_001, 500, FAR); // id 1, cancelled below
+        b.placeLimit(true, 9_999, 100, FAR);
+        vm.stopPrank();
+        vm.prank(bob);
+        b.marketOrder(false, 100, 9_999, 0, FAR); // alice now has hook-token credit
+
+        bytes[4] memory fns = [
+            abi.encodeCall(MiniBook.placeLimit, (false, 10_002, 100, FAR)),
+            abi.encodeCall(MiniBook.cancel, (1)),
+            abi.encodeCall(MiniBook.withdraw, (hookToken)),
+            abi.encodeCall(MiniBook.marketOrder, (true, 100, 10_001, 0, FAR))
+        ];
+        for (uint256 outer; outer < 4; ++outer) {
+            for (uint256 inner; inner < 4; ++inner) {
+                hook.arm(address(b), fns[inner]);
+                vm.prank(outer == 3 ? bob : alice);
+                (bool ok, bytes memory ret) = address(b).call(fns[outer]);
+                assertFalse(ok, "re-entry went through");
+                assertEq(bytes4(ret), ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
+            }
+        }
+        // Control: with the hook disarmed the same calls succeed (market first, it needs order 1).
+        hook.arm(address(0), "");
+        for (uint256 i = 4; i > 0; --i) {
+            vm.prank(i == 4 ? bob : alice);
+            (bool ok,) = address(b).call(fns[i - 1]);
+            assertTrue(ok, "control call failed");
+        }
+    }
+
+    // ---------------------------------------------------------------- known limits (docs/security-review.md)
+
+    /// Griefing limit of the auto-cancel rule: 1 lot removes a 100-lot order. The maker loses queue
+    /// position and gas, but no funds.
+    function test_knockout_oneLotRemovesMinimumOrder() public {
+        uint256 b0 = base.balanceOf(alice);
+        _place(alice, false, 10_001, 100);
+        (, uint256 placeGas) = _receiptGas();
+        _buy(1, 10_001);
+        (, uint256 knockGas) = _receiptGas();
+        console2.log("knockout: maker place / taker 1-lot", placeGas, knockGas);
+        assertFalse(book.isLive(false, 10_001));
+        vm.startPrank(alice);
+        book.withdraw(IERC20(address(base)));
+        assertEq(book.withdraw(IERC20(address(quote))), _q(1, 10_001));
+        vm.stopPrank();
+        assertEq(b0 - base.balanceOf(alice), LOT); // sold exactly 1 lot, the rest came back
+    }
+
+    /// Unsupported: with a fee-on-transfer token the book receives less than it records as escrow.
+    function test_unsupported_feeOnTransfer_underfunds() public {
+        FeeOnTransferERC20 fee = new FeeOnTransferERC20();
+        MiniBook b = new MiniBook(IERC20(address(fee)), IERC20(address(quote)));
+        _fund(alice, fee, quote, address(b));
+        vm.startPrank(alice);
+        b.placeLimit(false, 10_001, 500, FAR);
+        assertEq(fee.balanceOf(address(b)), 495 * LOT); // owes 500
+        vm.expectPartialRevert(IERC20Errors.ERC20InsufficientBalance.selector);
+        b.cancel(1);
+        vm.stopPrank();
+    }
+
+    /// Unsupported: a negative rebase leaves the last maker to exit unpaid.
+    function test_unsupported_rebase_lastMakerUnpaid() public {
+        RebasingERC20 reb = new RebasingERC20();
+        MiniBook b = new MiniBook(IERC20(address(reb)), IERC20(address(quote)));
+        _fund(alice, reb, quote, address(b));
+        _fund(carol, reb, quote, address(b));
         vm.prank(alice);
         b.placeLimit(false, 10_001, 500, FAR);
-
-        hook.arm(address(b), abi.encodeCall(MiniBook.marketOrder, (true, 100, 10_001, 0, FAR)));
-        vm.prank(bob);
-        vm.expectRevert(ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
-        b.marketOrder(true, 100, 10_001, 0, FAR);
-
-        // same through cancel's escrow return
-        hook.arm(address(b), abi.encodeCall(MiniBook.cancel, (1)));
+        vm.prank(carol);
+        b.placeLimit(false, 10_001, 500, FAR);
+        reb.slash(address(b), 1_000); // -10%
         vm.prank(alice);
-        vm.expectRevert(ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
-        b.cancel(1);
+        b.cancel(1); // first out is paid in full
+        vm.prank(carol);
+        vm.expectPartialRevert(IERC20Errors.ERC20InsufficientBalance.selector);
+        b.cancel(2);
     }
 
     // ---------------------------------------------------------------- fuzz
@@ -446,23 +523,22 @@ contract MiniBookTest is GasLib {
         assertLe(net, 110_000);
     }
 
-    function test_gas_market_marginal_T4() public {
-        _gasBook(33);
-        uint256 snap = vm.snapshotState();
-        vm.prank(bob);
-        (,, uint256 f1) = book.marketOrder(true, 100, 10_100, 0, block.timestamp + 1);
-        (, uint256 net1) = _receiptGas();
-        vm.revertToState(snap);
-        vm.prank(bob);
-        (,, uint256 f32) = book.marketOrder(true, 3_200, 10_100, 0, block.timestamp + 1);
-        (uint256 gross32, uint256 net32) = _receiptGas();
-        assertEq(f1, 1);
-        assertEq(f32, 32);
-        uint256 slope = (net32 - net1) / 31;
-        console2.log("market 32 fills gross/net", gross32, net32);
-        console2.log("marginal net per extra fill", slope);
+    function test_gas_market_marginal_T4_T5() public {
+        _gasBook(33); // one order stays after 32 fills, so the bitmap word never empties
+        uint256[] memory nets = new uint256[](32);
+        for (uint64 k = 1; k <= 32; ++k) {
+            uint256 snap = vm.snapshotState();
+            vm.prank(bob);
+            (,, uint256 fills) = book.marketOrder(true, 100 * k, 10_100, 0, block.timestamp + 1);
+            (, nets[k - 1]) = _receiptGas();
+            assertEq(fills, k);
+            vm.revertToState(snap);
+        }
+        uint256 slope = _slope(nets);
+        console2.log("market 32 fills net", nets[31]);
+        console2.log("marginal net per extra fill (least squares, k = 1..32)", slope);
         assertLe(slope, 40_000);
-        assertLe(net32, 1_500_000);
+        assertLe(nets[31], 1_500_000);
     }
 
     function test_gas_place_T6() public {

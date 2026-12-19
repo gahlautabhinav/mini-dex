@@ -48,9 +48,13 @@ contract MiniBookInvariant is Test {
                 );
             }
         }
-        // Evidence that invariant 9 is not vacuous: highest fill count seen in this run.
+        // Evidence that invariants 8 and 9 are not vacuous in this run.
         if (record) {
             vm.writeLine("results/invariants/book.csv", string.concat("maxFills,", vm.toString(handler.maxFillsSeen()), ",0"));
+            vm.writeLine(
+                "results/invariants/book.csv",
+                string.concat("crossingAttempts,", vm.toString(handler.crossingAttempts()), ",0")
+            );
         }
     }
 
@@ -100,6 +104,7 @@ contract MiniBookInvariant is Test {
         while (id != 0) {
             MiniBook.Order memory o = book.getOrder(id);
             assertEq(o.prev, prev, "fifo prev link");
+            assertLt(prev, id, "time priority: ids grow along the queue");
             sum += o.lots;
             (prev, id) = (id, o.next);
         }
@@ -107,8 +112,9 @@ contract MiniBookInvariant is Test {
         assertEq(sum, expected, "fifo sum");
     }
 
-    /// 8. Never crossed.
+    /// 8. Never crossed: best bid < best ask, and no crossing limit order was ever accepted.
     function invariant_neverCrossed() public view {
+        assertFalse(handler.crossingAccepted(), "crossing order accepted");
         (bool b, uint16 bid) = book.bestBid();
         (bool a, uint16 ask) = book.bestAsk();
         if (a && b) assertLt(bid, ask);
